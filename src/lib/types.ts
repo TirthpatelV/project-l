@@ -1,0 +1,163 @@
+export type SeatStatus = "vacant" | "occupied" | "reserved";
+
+export type PaymentStatus = "paid" | "pending" | "overdue";
+
+export type PaymentMethod = "cash" | "upi" | "card" | "bank_transfer";
+
+export type SeatHistoryAction =
+  | "assigned_occupied"
+  | "reserved"
+  | "converted_to_occupied"
+  | "released_to_vacant"
+  | "reservation_cancelled"
+  | "transferred_from"
+  | "transferred_to"
+  | "seat_added"
+  | "seat_removed";
+
+export interface Seat {
+  id: string;
+  seatNumber: string;
+  rowLabel: string;
+  zone: string;
+  sortOrder: number;
+  status: SeatStatus;
+  hasPowerOutlet: boolean;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Member {
+  id: string;
+  fullName: string;
+  mobile: string;
+  email?: string | null;
+  planName: string;
+  monthlyFee: number;
+  status: "active" | "inactive";
+  joinedAt: string;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SeatAssignment {
+  id: string;
+  seatId: string;
+  memberId: string;
+  assignmentType: "occupied" | "reserved";
+  isActive: boolean;
+  startDate: string;
+  expiryDate: string;
+  reservationDate?: string | null;
+  expectedStartDate?: string | null;
+  monthlyFee: number;
+  paymentStatus: PaymentStatus;
+  createdAt: string;
+  updatedAt: string;
+  endedAt?: string | null;
+}
+
+export interface Payment {
+  id: string;
+  memberId: string;
+  memberName?: string;
+  memberMobile?: string;
+  seatNumber?: string | null;
+  assignmentId?: string | null;
+  amount: number;
+  paymentDate: string;
+  billingMonth: string;
+  method: PaymentMethod;
+  status: PaymentStatus;
+  referenceNo?: string | null;
+  notes?: string | null;
+  createdAt: string;
+}
+
+export interface SeatHistoryEntry {
+  id: string;
+  seatId?: string | null;
+  seatNumber: string;
+  memberId?: string | null;
+  memberName?: string | null;
+  action: SeatHistoryAction;
+  previousStatus?: SeatStatus | null;
+  newStatus?: SeatStatus | null;
+  details: string;
+  performedBy?: string | null;
+  createdAt: string;
+}
+
+export interface SeatWithDetails extends Seat {
+  assignment: SeatAssignment | null;
+  member: Member | null;
+}
+
+export interface MemberWithSeat extends Member {
+  activeSeat: Seat | null;
+  activeAssignment: SeatAssignment | null;
+}
+
+export interface DashboardStats {
+  totalSeats: number;
+  vacantSeats: number;
+  occupiedSeats: number;
+  reservedSeats: number;
+  occupancyPercentage: number;
+}
+
+export interface PublicAvailability {
+  totalSeats: number;
+  availableSeats: number;
+  occupiedSeats: number;
+  reservedSeats: number;
+  updatedAt: string;
+}
+
+export interface AssignSeatInput {
+  seatId: string;
+  assignmentType: "occupied" | "reserved";
+  memberId?: string;
+  memberName: string;
+  mobile: string;
+  email?: string;
+  planName?: string;
+  startDate: string;
+  expiryDate: string;
+  reservationDate?: string;
+  expectedStartDate?: string;
+  monthlyFee: number;
+  paymentStatus: PaymentStatus;
+  paymentMethod?: PaymentMethod;
+}
+
+export interface AddSeatInput {
+  seatNumber: string;
+  rowLabel: string;
+  zone: string;
+  hasPowerOutlet?: boolean;
+  notes?: string;
+}
+
+export interface CreateMemberInput {
+  fullName: string;
+  mobile: string;
+  email?: string;
+  planName: string;
+  monthlyFee: number;
+  joinedAt: string;
+  notes?: string;
+}
+
+export interface RecordPaymentInput {
+  memberId: string;
+  amount: number;
+  paymentDate: string;
+  billingMonth: string;
+  method: PaymentMethod;
+  status: PaymentStatus;
+  referenceNo?: string;
+  notes?: string;
+}

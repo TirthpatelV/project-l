@@ -1,0 +1,964 @@
+"use client";
+
+import { useState } from "react";
+import { addMonths, differenceInDays, format, parseISO } from "date-fns";
+import {
+  ArrowLeftRight,
+  Calendar,
+  CheckCircle2,
+  CreditCard,
+  MessageCircle,
+  Phone,
+  Plus,
+  Trash2,
+  User,
+  UserCheck,
+  XCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { MEMBERSHIP_PLANS, getWhatsAppEnquiryUrl } from "@/lib/library-config";
+import type { MemberWithSeat, PaymentStatus, SeatWithDetails } from "@/lib/types";
+import { formatCurrency } from "@/lib/utils";
+
+interface VacantModalProps {
+  seat: SeatWithDetails | null;
+  unassignedMembers: MemberWithSeat[];
+  onClose: () => void;
+  onSuccess: () => Promise<void>;
+}
+
+export function VacantSeatModal({
+  seat,
+  unassignedMembers,
+  onClose,
+  onSuccess,
+}: VacantModalProps) {
+  const today = format(new Date(), "yyyy-MM-dd");
+  const defaultExpiry = format(addMonths(new Date(), 1), "yyyy-MM-dd");
+
+  const [selectedMemberId, setSelectedMemberId] = useState<string>("new");
+  const [assignmentType, setAssignmentType] = useState<"occupied" | "reserved">(
+    "occupied"
+  );
+  const [memberName, setMemberName] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [startDate, setStartDate] = useState(today);
+  const [expiryDate, setExpiryDate] = useState(defaultExpiry);
+  const [reservationDate, setReservationDate] = useState(today);
+  const [expectedStartDate, setExpectedStartDate] = useState(today);
+  const [monthlyFee, setMonthlyFee] = useState(() =>
+    seat?.rowLabel === "D" ? "2200" : "1500"
+  );
+  const [planName, setPlanName] = useState(() =>
+    seat?.rowLabel === "D" ? "Premium Focus Cabin" : "Full-Day Standard Desk"
+  );
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("paid");
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function handleMemberSelect(value: string) {
+    setSelectedMemberId(value);
+    if (value === "new") {
+      setMemberName("");
+      setMobile("");
+      return;
+    }
+    const found = unassignedMembers.find((m) => m.id === value);
+    if (found) {
+      setMemberName(found.fullName);
+      setMobile(found.mobile);
+      setMonthlyFee(String(found.monthlyFee));
+      setPlanName(found.planName);
+    }
+  }
+
+  function handleStartDateChange(value: string) {
+    setStartDate(value);
+    if (value) {
+      try {
+        const nextMonth = format(addMonths(parseISO(value), 1), "yyyy-MM-dd");
+        setExpiryDate(nextMonth);
+      } catch {
+        // ignore invalid intermediate input
+      }
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!seat) return;
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      const res = await fetch(`/api/admin/seats/${seat.id}/assign`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          assignmentType,
+          memberId: selectedMemberId === "new" ? undefined : selectedMemberId,
+          memberName,
+          mobile,
+          planName,
+          startDate,
+          expiryDate,
+          reservationDate: assignmentType === "reserved" ? reservationDate : undefined,
+          expectedStartDate:
+            assignmentType === "reserved" ? expectedStartDate : undefined,
+          monthlyFee: Number(monthlyFee),
+          paymentStatus,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Failed to save seat assignment.");
+        return;
+      }
+      await onSuccess();
+      onClose();
+    } catch {
+      setError("Network error while saving assignment.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleRemoveSeat() {
+    if (!seat) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/admin/seats/${seat.id}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Unable to remove seat.");
+        return;
+      }
+      await onSuccess();
+      onClose();
+    } catch {
+      setError("Network error while removing seat.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog open={Boolean(seat)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <div className="flex items-center gap-2.5">
+            <Badge variant="vacant">Vacant Seat</Badge>
+            <span className="font-mono text-xs text-slate-500">{seat?.zone}</span>
+          </div>
+          <DialogTitle className="text-xl pt-1">
+            Assign or Reserve Seat {seat?.seatNumber}
+          </DialogTitle>
+          <DialogDescription>
+            Select an existing unassigned member or register a new member below.
+          </DialogDescription>
+        </DialogHeader>
+
+        {error && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Assign as Occupied or Reserved */}
+          <div className="space-y-1.5">
+            <Label>Assignment Mode</Label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setAssignmentType("occupied")}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition cursor-pointer ${
+                  assignmentType === "occupied"
+                    ? "border-rose-500 bg-rose-50 text-rose-800 ring-1 ring-rose-500"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                Assign as Occupied
+              </button>
+              <button
+                type="button"
+                onClick={() => setAssignmentType("reserved")}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition cursor-pointer ${
+                  assignmentType === "reserved"
+                    ? "border-amber-500 bg-amber-50 text-amber-900 ring-1 ring-amber-500"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                Assign as Reserved
+              </button>
+            </div>
+          </div>
+
+          {/* Select Member */}
+          <div className="space-y-1.5">
+            <Label>Select Member</Label>
+            <Select value={selectedMemberId} onValueChange={handleMemberSelect}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose member or add new" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="new">+ New Member (Enter details below)</SelectItem>
+                {unassignedMembers.map((member) => (
+                  <SelectItem key={member.id} value={member.id}>
+                    {member.fullName} — {member.mobile}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="memberName">Member Name</Label>
+              <Input
+                id="memberName"
+                required
+                value={memberName}
+                onChange={(e) => setMemberName(e.target.value)}
+                placeholder="e.g. Aarav Mehta"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mobile">Mobile Number</Label>
+              <Input
+                id="mobile"
+                required
+                value={mobile}
+                onChange={(e) => setMobile(e.target.value)}
+                placeholder="+91 98765 43210"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="startDate">Membership Start Date</Label>
+              <Input
+                id="startDate"
+                type="date"
+                required
+                value={startDate}
+                onChange={(e) => handleStartDateChange(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="expiryDate">Membership Expiry Date</Label>
+              <Input
+                id="expiryDate"
+                type="date"
+                required
+                value={expiryDate}
+                onChange={(e) => setExpiryDate(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {assignmentType === "reserved" && (
+            <div className="grid grid-cols-1 gap-3.5 rounded-xl border border-amber-200 bg-amber-50/50 p-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="reservationDate">Reservation Date</Label>
+                <Input
+                  id="reservationDate"
+                  type="date"
+                  required
+                  value={reservationDate}
+                  onChange={(e) => setReservationDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="expectedStartDate">Expected Start Date</Label>
+                <Input
+                  id="expectedStartDate"
+                  type="date"
+                  required
+                  value={expectedStartDate}
+                  onChange={(e) => setExpectedStartDate(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="monthlyFee">Monthly Fee (₹)</Label>
+              <Input
+                id="monthlyFee"
+                type="number"
+                min={1}
+                required
+                value={monthlyFee}
+                onChange={(e) => setMonthlyFee(e.target.value)}
+              />
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {MEMBERSHIP_PLANS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setMonthlyFee(String(p.price));
+                      setPlanName(p.name);
+                    }}
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  >
+                    ₹{p.price}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Payment Status</Label>
+              <Select
+                value={paymentStatus}
+                onValueChange={(v) => setPaymentStatus(v as PaymentStatus)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="paid">Paid</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 sm:justify-between">
+            <div>
+              {!confirmRemove ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                  onClick={() => setConfirmRemove(true)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Remove Seat
+                </Button>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={submitting}
+                    onClick={handleRemoveSeat}
+                  >
+                    Confirm Delete
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setConfirmRemove(false)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant={assignmentType === "reserved" ? "amber" : "default"}
+                disabled={submitting}
+              >
+                {submitting
+                  ? "Saving..."
+                  : assignmentType === "occupied"
+                    ? "Confirm Occupied Seat"
+                    : "Confirm Reservation"}
+              </Button>
+            </div>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface OccupiedModalProps {
+  seat: SeatWithDetails | null;
+  vacantSeats: SeatWithDetails[];
+  onClose: () => void;
+  onSuccess: () => Promise<void>;
+}
+
+export function OccupiedSeatModal({
+  seat,
+  vacantSeats,
+  onClose,
+  onSuccess,
+}: OccupiedModalProps) {
+  const [showTransfer, setShowTransfer] = useState(false);
+  const [targetSeatId, setTargetSeatId] = useState(() => vacantSeats[0]?.id || "");
+  const [confirmRelease, setConfirmRelease] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!seat || !seat.assignment || !seat.member) return null;
+
+  const daysLeft = differenceInDays(parseISO(seat.assignment.expiryDate), new Date());
+
+  async function handleRelease() {
+    if (!seat) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/admin/seats/${seat.id}/release`, {
+        method: "POST",
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Unable to release seat.");
+        return;
+      }
+      await onSuccess();
+      onClose();
+    } catch {
+      setError("Network error while releasing seat.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleTransfer() {
+    if (!seat || !targetSeatId) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/admin/seats/${seat.id}/transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetSeatId }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Unable to transfer seat.");
+        return;
+      }
+      await onSuccess();
+      onClose();
+    } catch {
+      setError("Network error during seat transfer.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog open={Boolean(seat)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <div className="flex items-center gap-2.5">
+            <Badge variant="occupied">Occupied Seat</Badge>
+            <span className="font-mono text-xs text-slate-500">{seat.zone}</span>
+          </div>
+          <DialogTitle className="text-xl pt-1">
+            Seat {seat.seatNumber} — {seat.member.fullName}
+          </DialogTitle>
+          <DialogDescription>
+            Active reading hall membership details and seat actions.
+          </DialogDescription>
+        </DialogHeader>
+
+        {error && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+            {error}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 text-sm">
+          <div>
+            <p className="text-xs font-semibold text-slate-500 flex items-center gap-1">
+              <User className="h-3.5 w-3.5" /> Member Name
+            </p>
+            <p className="mt-1 font-bold text-slate-900">{seat.member.fullName}</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-500">Seat Number</p>
+            <p className="mt-1 font-mono font-bold text-rose-700">{seat.seatNumber}</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-500 flex items-center gap-1">
+              <Phone className="h-3.5 w-3.5" /> Contact Number
+            </p>
+            <p className="mt-1 font-mono font-semibold text-slate-800">
+              {seat.member.mobile}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-500 flex items-center gap-1">
+              <Calendar className="h-3.5 w-3.5" /> Membership Expiry
+            </p>
+            <p className="mt-1 font-mono font-semibold text-slate-800">
+              {format(parseISO(seat.assignment.expiryDate), "dd MMM yyyy")}
+            </p>
+            <p
+              className={`text-[11px] font-semibold ${
+                daysLeft < 0
+                  ? "text-rose-600"
+                  : daysLeft <= 5
+                    ? "text-amber-600"
+                    : "text-emerald-700"
+              }`}
+            >
+              {daysLeft < 0
+                ? `Expired ${Math.abs(daysLeft)}d ago`
+                : `${daysLeft} days remaining`}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-500 flex items-center gap-1">
+              <CreditCard className="h-3.5 w-3.5" /> Payment Status
+            </p>
+            <div className="mt-1">
+              <Badge
+                variant={
+                  seat.assignment.paymentStatus === "paid"
+                    ? "vacant"
+                    : seat.assignment.paymentStatus === "pending"
+                      ? "reserved"
+                      : "occupied"
+                }
+              >
+                {seat.assignment.paymentStatus.toUpperCase()} •{" "}
+                {formatCurrency(seat.assignment.monthlyFee)}
+              </Badge>
+            </div>
+          </div>
+          <div className="flex items-end justify-end">
+            <a
+              href={getWhatsAppEnquiryUrl(
+                `Hello ${seat.member.fullName}, this is a friendly reminder from Luminary Reading Library regarding seat ${seat.seatNumber} (membership valid until ${seat.assignment.expiryDate}).`
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              WhatsApp Member
+            </a>
+          </div>
+        </div>
+
+        {/* Change Seat (Transfer) Section */}
+        {showTransfer && (
+          <div className="rounded-2xl border border-teal-200 bg-teal-50/50 p-4 space-y-3">
+            <Label>Transfer {seat.member.fullName} to Vacant Seat</Label>
+            {vacantSeats.length === 0 ? (
+              <p className="text-xs text-rose-700">
+                No vacant seats are currently available for transfer.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Select value={targetSeatId} onValueChange={setTargetSeatId}>
+                  <SelectTrigger className="flex-1 bg-white">
+                    <SelectValue placeholder="Select a vacant seat" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {vacantSeats.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        {v.seatNumber} — {v.zone}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  disabled={submitting || !targetSeatId}
+                  onClick={handleTransfer}
+                >
+                  {submitting ? "Transferring..." : "Confirm Transfer"}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        <DialogFooter className="flex-wrap gap-2 pt-2 border-t border-slate-100 sm:justify-between">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setShowTransfer((prev) => !prev);
+              setConfirmRelease(false);
+            }}
+          >
+            <ArrowLeftRight className="h-4 w-4 text-teal-700" />
+            Change Seat
+          </Button>
+
+          {!confirmRelease ? (
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                setConfirmRelease(true);
+                setShowTransfer(false);
+              }}
+            >
+              Release Seat
+            </Button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={submitting}
+                onClick={handleRelease}
+              >
+                {submitting ? "Releasing..." : "Confirm Release to Vacant"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirmRelease(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface ReservedModalProps {
+  seat: SeatWithDetails | null;
+  onClose: () => void;
+  onSuccess: () => Promise<void>;
+}
+
+export function ReservedSeatModal({
+  seat,
+  onClose,
+  onSuccess,
+}: ReservedModalProps) {
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!seat || !seat.assignment || !seat.member) return null;
+
+  async function handleConvertToOccupied() {
+    if (!seat) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/admin/seats/${seat.id}/convert`, {
+        method: "POST",
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Failed to convert reservation.");
+        return;
+      }
+      await onSuccess();
+      onClose();
+    } catch {
+      setError("Network error while converting reservation.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleCancelReservation() {
+    if (!seat) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/admin/seats/${seat.id}/cancel`, {
+        method: "POST",
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Failed to cancel reservation.");
+        return;
+      }
+      await onSuccess();
+      onClose();
+    } catch {
+      setError("Network error while cancelling reservation.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog open={Boolean(seat)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <div className="flex items-center gap-2.5">
+            <Badge variant="reserved">Reserved Seat</Badge>
+            <span className="font-mono text-xs text-slate-500">{seat.zone}</span>
+          </div>
+          <DialogTitle className="text-xl pt-1">
+            Seat {seat.seatNumber} — Reserved for {seat.member.fullName}
+          </DialogTitle>
+          <DialogDescription>
+            Reservation details. Convert to occupied upon member arrival or cancel to
+            make vacant.
+          </DialogDescription>
+        </DialogHeader>
+
+        {error && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+            {error}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3 rounded-2xl border border-amber-200 bg-amber-50/40 p-4 text-sm">
+          <div>
+            <p className="text-xs font-semibold text-slate-500">Reserved Member Name</p>
+            <p className="mt-1 font-bold text-slate-900">{seat.member.fullName}</p>
+            <p className="text-xs font-mono text-slate-500">{seat.member.mobile}</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-500">Seat Number</p>
+            <p className="mt-1 font-mono font-bold text-amber-700">{seat.seatNumber}</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-500">Reservation Date</p>
+            <p className="mt-1 font-mono font-semibold text-slate-800">
+              {seat.assignment.reservationDate
+                ? format(parseISO(seat.assignment.reservationDate), "dd MMM yyyy")
+                : format(parseISO(seat.assignment.startDate), "dd MMM yyyy")}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-500">Expected Start Date</p>
+            <p className="mt-1 font-mono font-semibold text-slate-800">
+              {seat.assignment.expectedStartDate
+                ? format(parseISO(seat.assignment.expectedStartDate), "dd MMM yyyy")
+                : format(parseISO(seat.assignment.startDate), "dd MMM yyyy")}
+            </p>
+          </div>
+          <div className="col-span-2 flex items-center justify-between border-t border-amber-200/60 pt-2.5">
+            <div>
+              <p className="text-xs font-semibold text-slate-500">Reservation Status</p>
+              <Badge variant="reserved" className="mt-1">
+                Reserved — Awaiting Check-In
+              </Badge>
+            </div>
+            <Badge
+              variant={
+                seat.assignment.paymentStatus === "paid" ? "vacant" : "reserved"
+              }
+            >
+              Fee: {seat.assignment.paymentStatus.toUpperCase()}
+            </Badge>
+          </div>
+        </div>
+
+        <DialogFooter className="flex-wrap gap-2 pt-2 border-t border-slate-100 sm:justify-between">
+          {!confirmCancel ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="text-rose-600 border-rose-200 hover:bg-rose-50"
+              onClick={() => setConfirmCancel(true)}
+            >
+              <XCircle className="h-4 w-4" />
+              Cancel Reservation
+            </Button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={submitting}
+                onClick={handleCancelReservation}
+              >
+                {submitting ? "Cancelling..." : "Confirm Cancel"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirmCancel(false)}
+              >
+                Back
+              </Button>
+            </div>
+          )}
+
+          <Button
+            type="button"
+            variant="default"
+            disabled={submitting}
+            onClick={handleConvertToOccupied}
+          >
+            <UserCheck className="h-4 w-4" />
+            {submitting ? "Updating..." : "Convert to Occupied"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function AddSeatModal({
+  open,
+  onClose,
+  onSuccess,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSuccess: () => Promise<void>;
+}) {
+  const [seatNumber, setSeatNumber] = useState("");
+  const [rowLabel, setRowLabel] = useState("E");
+  const [zone, setZone] = useState("Extended Study Zone");
+  const [hasPowerOutlet, setHasPowerOutlet] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/seats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seatNumber,
+          rowLabel,
+          zone,
+          hasPowerOutlet,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Unable to add seat.");
+        return;
+      }
+      await onSuccess();
+      onClose();
+    } catch {
+      setError("Network error while adding seat.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Plus className="h-5 w-5 text-teal-700" />
+            Add New Reading Seat
+          </DialogTitle>
+          <DialogDescription>
+            New seats start as Vacant (Green) and appear immediately in the seat layout.
+          </DialogDescription>
+        </DialogHeader>
+
+        {error && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="seatNumber">Seat Number</Label>
+              <Input
+                id="seatNumber"
+                required
+                value={seatNumber}
+                onChange={(e) => {
+                  const val = e.target.value.toUpperCase();
+                  setSeatNumber(val);
+                  if (val.length > 0 && /^[A-Z]/.test(val)) {
+                    setRowLabel(val.charAt(0));
+                  }
+                }}
+                placeholder="e.g. E1"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rowLabel">Row Label</Label>
+              <Input
+                id="rowLabel"
+                required
+                maxLength={2}
+                value={rowLabel}
+                onChange={(e) => setRowLabel(e.target.value.toUpperCase())}
+                placeholder="E"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="zone">Zone / Section Name</Label>
+            <Input
+              id="zone"
+              required
+              value={zone}
+              onChange={(e) => setZone(e.target.value)}
+              placeholder="e.g. Window Quiet Row"
+            />
+          </div>
+
+          <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={hasPowerOutlet}
+              onChange={(e) => setHasPowerOutlet(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+            />
+            Includes individual power socket & desk lamp
+          </label>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting}>
+              <CheckCircle2 className="h-4 w-4" />
+              {submitting ? "Adding..." : "Add Seat"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
