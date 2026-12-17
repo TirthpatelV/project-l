@@ -1,6 +1,8 @@
 import { addDays, format, subDays } from "date-fns";
+import { MEMBERSHIP_PLANS } from "../library-config";
 import type {
   Member,
+  MembershipPlan,
   Payment,
   Seat,
   SeatAssignment,
@@ -13,6 +15,7 @@ export interface LocalDatabaseState {
   assignments: SeatAssignment[];
   payments: Payment[];
   history: SeatHistoryEntry[];
+  plans?: MembershipPlan[];
 }
 
 export function createSeedDatabase(): LocalDatabaseState {
@@ -211,5 +214,6 @@ export function createSeedDatabase(): LocalDatabaseState {
     assignments,
     payments,
     history,
+    plans: MEMBERSHIP_PLANS.map((p) => ({ ...p, features: [...p.features] })),
   };
 }

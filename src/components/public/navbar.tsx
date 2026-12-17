@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Menu, MessageCircle, ShieldCheck, X } from "lucide-react";
+import { Menu, MessageCircle, Phone, X } from "lucide-react";
 import { LibraryLogo } from "@/components/library-logo";
 import { Button } from "@/components/ui/button";
-import { getWhatsAppEnquiryUrl } from "@/lib/library-config";
+import { getWhatsAppEnquiryUrl, LIBRARY_INFO } from "@/lib/library-config";
 
 const NAV_LINKS = [
   { label: "Home", href: "#home" },
@@ -38,17 +38,17 @@ export function PublicNavbar() {
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
+          <Button variant="outline" size="sm" asChild>
+            <a href={LIBRARY_INFO.phoneHref}>
+              <Phone className="h-4 w-4 text-teal-700" />
+              Call Now
+            </a>
+          </Button>
           <Button variant="whatsapp" size="sm" asChild>
             <a href={getWhatsAppEnquiryUrl()} target="_blank" rel="noopener noreferrer">
               <MessageCircle className="h-4 w-4" />
               WhatsApp
             </a>
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/admin">
-              <ShieldCheck className="h-4 w-4 text-teal-700" />
-              Admin Portal
-            </Link>
           </Button>
         </div>
 
@@ -76,17 +76,17 @@ export function PublicNavbar() {
               </a>
             ))}
             <div className="mt-2 flex flex-col gap-2 border-t border-slate-100 pt-3">
+              <Button variant="outline" asChild>
+                <a href={LIBRARY_INFO.phoneHref}>
+                  <Phone className="h-4 w-4 text-teal-700" />
+                  Call Now
+                </a>
+              </Button>
               <Button variant="whatsapp" asChild>
                 <a href={getWhatsAppEnquiryUrl()} target="_blank" rel="noopener noreferrer">
                   <MessageCircle className="h-4 w-4" />
                   WhatsApp Enquiry
                 </a>
-              </Button>
-              <Button variant="outline" asChild>
-                <Link href="/admin">
-                  <ShieldCheck className="h-4 w-4 text-teal-700" />
-                  Admin Portal
-                </Link>
               </Button>
             </div>
           </div>

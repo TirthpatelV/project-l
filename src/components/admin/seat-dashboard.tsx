@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import {
   AddSeatModal,
   OccupiedSeatModal,
+  RemoveSeatModal,
   ReservedSeatModal,
   VacantSeatModal,
 } from "@/components/admin/seat-modals";
@@ -54,6 +56,7 @@ export function SeatDashboard({
 
   const [selectedSeat, setSelectedSeat] = useState<SeatWithDetails | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [removeModalOpen, setRemoveModalOpen] = useState(false);
 
   const refreshAll = useCallback(async () => {
     setRefreshing(true);
@@ -127,7 +130,7 @@ export function SeatDashboard({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             variant="outline"
             onClick={() => void refreshAll()}
@@ -135,6 +138,14 @@ export function SeatDashboard({
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             Sync
+          </Button>
+          <Button
+            variant="outline"
+            className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:border-rose-300"
+            onClick={() => setRemoveModalOpen(true)}
+          >
+            <Trash2 className="h-4 w-4" />
+            Remove Seat
           </Button>
           <Button onClick={() => setAddModalOpen(true)}>
             <Plus className="h-4 w-4" />
@@ -455,6 +466,13 @@ export function SeatDashboard({
         key={`add-${addModalOpen ? "open" : "closed"}`}
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
+        onSuccess={refreshAll}
+      />
+      <RemoveSeatModal
+        key={`remove-${removeModalOpen ? "open" : "closed"}`}
+        open={removeModalOpen}
+        seats={seats}
+        onClose={() => setRemoveModalOpen(false)}
         onSuccess={refreshAll}
       />
     </div>

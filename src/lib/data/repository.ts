@@ -5,6 +5,7 @@ import type {
   CreateMemberInput,
   DashboardStats,
   Member,
+  MembershipPlan,
   MemberWithSeat,
   Payment,
   PaymentStatus,
@@ -13,6 +14,7 @@ import type {
   Seat,
   SeatHistoryEntry,
   SeatWithDetails,
+  UpdatePlanInput,
 } from "../types";
 import { LocalLibraryRepository } from "./local-repository";
 import { SupabaseLibraryRepository } from "./supabase-repository";
@@ -30,14 +32,26 @@ export interface LibraryRepository {
     toSeatId: string,
     adminEmail: string
   ): Promise<{ fromSeat: SeatWithDetails; toSeat: SeatWithDetails }>;
+  updateSeatMonthlyFee(
+    seatId: string,
+    monthlyFee: number,
+    adminEmail: string
+  ): Promise<SeatWithDetails>;
   addSeat(input: AddSeatInput, adminEmail: string): Promise<Seat>;
   removeSeat(seatId: string, adminEmail: string): Promise<void>;
   getMembers(): Promise<MemberWithSeat[]>;
   createMember(input: CreateMemberInput): Promise<Member>;
+  updateMemberFee(
+    memberId: string,
+    monthlyFee: number,
+    planName?: string
+  ): Promise<Member>;
   getPayments(): Promise<Payment[]>;
   recordPayment(input: RecordPaymentInput): Promise<Payment>;
   updatePaymentStatus(paymentId: string, status: PaymentStatus): Promise<Payment>;
   getSeatHistory(limit?: number): Promise<SeatHistoryEntry[]>;
+  getPlans(): Promise<MembershipPlan[]>;
+  updatePlans(plans: UpdatePlanInput[]): Promise<MembershipPlan[]>;
 }
 
 export function getLibraryRepository(): LibraryRepository {

@@ -151,6 +151,26 @@ export interface CreateMemberInput {
   notes?: string;
 }
 
+export interface MembershipPlan {
+  id: string;
+  name: string;
+  badge?: string;
+  price: number;
+  period: string;
+  hours: string;
+  description: string;
+  features: string[];
+  highlighted?: boolean;
+}
+
+export interface UpdatePlanInput {
+  id: string;
+  name: string;
+  price: number;
+  hours: string;
+  description: string;
+}
+
 export interface RecordPaymentInput {
   memberId: string;
   amount: number;

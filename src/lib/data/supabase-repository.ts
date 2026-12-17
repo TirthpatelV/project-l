@@ -7,12 +7,14 @@ import {
   validateSeatTransfer,
 } from "../business-rules";
 import { createSupabaseServerClient } from "../supabase/server";
+import { MEMBERSHIP_PLANS } from "../library-config";
 import type {
   AddSeatInput,
   AssignSeatInput,
   CreateMemberInput,
   DashboardStats,
   Member,
+  MembershipPlan,
   MemberWithSeat,
   Payment,
   PaymentStatus,
@@ -22,6 +24,7 @@ import type {
   SeatAssignment,
   SeatHistoryEntry,
   SeatWithDetails,
+  UpdatePlanInput,
 } from "../types";
 import type { LibraryRepository } from "./repository";
 
@@ -722,5 +725,135 @@ export class SupabaseLibraryRepository implements LibraryRepository {
       performedBy: row.performed_by,
       createdAt: row.created_at,
     }));
+  }
+
+  async updateSeatMonthlyFee(
+    seatId: string,
+    monthlyFee: number,
+    adminEmail: string
+  ): Promise<SeatWithDetails> {
+    if (monthlyFee <= 0 || Number.isNaN(monthlyFee)) {
+      throw new BusinessRuleError("Monthly fee must be greater than zero.");
+    }
+    const supabase = await createSupabaseServerClient();
+    const allSeats = await this.getSeatsWithDetails();
+    const seat = allSeats.find((s) => s.id === seatId);
+    if (!seat || !seat.assignment) {
+      throw new BusinessRuleError("Active seat assignment not found.", 404);
+    }
+
+    const now = new Date().toISOString();
+    await supabase
+      .from("seat_assignments")
+      .update({ monthly_fee: monthlyFee, updated_at: now })
+      .eq("id", seat.assignment.id);
+
+    if (seat.member) {
+      await supabase
+        .from("members")
+        .update({ monthly_fee: monthlyFee, updated_at: now })
+        .eq("id", seat.member.id);
+    }
+
+    await supabase.from("seat_history").insert({
+      seat_id: seat.id,
+      seat_number: seat.seatNumber,
+      member_id: seat.member?.id || null,
+      member_name: seat.member?.fullName || null,
+      action: seat.status === "reserved" ? "reserved" : "assigned_occupied",
+      previous_status: seat.status,
+      new_status: seat.status,
+      details: `Updated monthly fee on seat ${seat.seatNumber} to ₹${monthlyFee}`,
+      performed_by: adminEmail,
+    });
+
+    const refreshed = await this.getSeatsWithDetails();
+    return refreshed.find((s) => s.id === seatId)!;
+  }
+
+  async updateMemberFee(
+    memberId: string,
+    monthlyFee: number,
+    planName?: string
+  ): Promise<Member> {
+    if (monthlyFee <= 0 || Number.isNaN(monthlyFee)) {
+      throw new BusinessRuleError("Monthly fee must be greater than zero.");
+    }
+    const supabase = await createSupabaseServerClient();
+    const now = new Date().toISOString();
+    const updatePayload: Record<string, unknown> = {
+      monthly_fee: monthlyFee,
+      updated_at: now,
+    };
+    if (planName && planName.trim()) {
+      updatePayload.plan_name = planName.trim();
+    }
+
+    const { data, error } = await supabase
+      .from("members")
+      .update(updatePayload)
+      .eq("id", memberId)
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw new BusinessRuleError(error?.message || "Member not found.", 404);
+    }
+
+    await supabase
+      .from("seat_assignments")
+      .update({ monthly_fee: monthlyFee, updated_at: now })
+      .eq("member_id", memberId)
+      .eq("is_active", true);
+
+    return mapMember(data as MemberRow);
+  }
+
+  async getPlans(): Promise<MembershipPlan[]> {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("membership_plans")
+      .select("*")
+      .order("sort_order", { ascending: true });
+
+    if (error || !data || data.length === 0) {
+      return MEMBERSHIP_PLANS.map((p) => ({ ...p, features: [...p.features] }));
+    }
+
+    return data.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      badge: row.badge ? String(row.badge) : undefined,
+      price: Number(row.price),
+      period: String(row.period || "month"),
+      hours: String(row.hours),
+      description: String(row.description),
+      features: Array.isArray(row.features) ? (row.features as string[]) : [],
+      highlighted: Boolean(row.highlighted),
+    }));
+  }
+
+  async updatePlans(plans: UpdatePlanInput[]): Promise<MembershipPlan[]> {
+    const supabase = await createSupabaseServerClient();
+    const now = new Date().toISOString();
+    for (const plan of plans) {
+      if (plan.price <= 0 || Number.isNaN(plan.price)) {
+        throw new BusinessRuleError(`Price for ${plan.name} must be greater than zero.`);
+      }
+      const { error } = await supabase
+        .from("membership_plans")
+        .update({
+          name: plan.name.trim(),
+          price: Number(plan.price),
+          hours: plan.hours.trim(),
+          description: plan.description.trim(),
+          updated_at: now,
+        })
+        .eq("id", plan.id);
+      if (error) {
+        throw new BusinessRuleError(error.message, 400);
+      }
+    }
+    return this.getPlans();
   }
 }

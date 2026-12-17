@@ -10,12 +10,14 @@ import {
   validateSeatRemoval,
   validateSeatTransfer,
 } from "../business-rules";
+import { MEMBERSHIP_PLANS } from "../library-config";
 import type {
   AddSeatInput,
   AssignSeatInput,
   CreateMemberInput,
   DashboardStats,
   Member,
+  MembershipPlan,
   MemberWithSeat,
   Payment,
   PaymentStatus,
@@ -25,6 +27,7 @@ import type {
   SeatAssignment,
   SeatHistoryEntry,
   SeatWithDetails,
+  UpdatePlanInput,
 } from "../types";
 import type { LibraryRepository } from "./repository";
 import { createSeedDatabase, type LocalDatabaseState } from "./seed";
@@ -629,5 +632,113 @@ export class LocalLibraryRepository implements LibraryRepository {
     return [...db.history]
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, limit);
+  }
+
+  async updateSeatMonthlyFee(
+    seatId: string,
+    monthlyFee: number,
+    adminEmail: string
+  ): Promise<SeatWithDetails> {
+    if (monthlyFee <= 0 || Number.isNaN(monthlyFee)) {
+      throw new BusinessRuleError("Monthly fee must be greater than zero.");
+    }
+    const db = await readDb();
+    const seat = db.seats.find((s) => s.id === seatId);
+    if (!seat) throw new BusinessRuleError("Seat not found.", 404);
+    const assignment = db.assignments.find((a) => a.isActive && a.seatId === seatId);
+    if (!assignment) {
+      throw new BusinessRuleError("No active assignment found on this seat.", 404);
+    }
+    const member = db.members.find((m) => m.id === assignment.memberId) || null;
+    const now = new Date().toISOString();
+    const previousFee = assignment.monthlyFee;
+    assignment.monthlyFee = monthlyFee;
+    assignment.updatedAt = now;
+    if (member) {
+      member.monthlyFee = monthlyFee;
+      member.updatedAt = now;
+    }
+
+    db.history.unshift({
+      id: `hist-${crypto.randomUUID().slice(0, 8)}`,
+      seatId: seat.id,
+      seatNumber: seat.seatNumber,
+      memberId: member?.id || null,
+      memberName: member?.fullName || null,
+      action: seat.status === "reserved" ? "reserved" : "assigned_occupied",
+      previousStatus: seat.status,
+      newStatus: seat.status,
+      details: `Updated monthly fee on seat ${seat.seatNumber} (${member?.fullName || "Member"}) from ₹${previousFee} to ₹${monthlyFee}`,
+      performedBy: adminEmail,
+      createdAt: now,
+    });
+
+    await writeDb(db);
+    return enrichSeat(seat, db);
+  }
+
+  async updateMemberFee(
+    memberId: string,
+    monthlyFee: number,
+    planName?: string
+  ): Promise<Member> {
+    if (monthlyFee <= 0 || Number.isNaN(monthlyFee)) {
+      throw new BusinessRuleError("Monthly fee must be greater than zero.");
+    }
+    const db = await readDb();
+    const member = db.members.find((m) => m.id === memberId);
+    if (!member) throw new BusinessRuleError("Member not found.", 404);
+    const now = new Date().toISOString();
+    member.monthlyFee = monthlyFee;
+    if (planName && planName.trim()) {
+      member.planName = planName.trim();
+    }
+    member.updatedAt = now;
+
+    const activeAssignment = db.assignments.find(
+      (a) => a.isActive && a.memberId === member.id
+    );
+    if (activeAssignment) {
+      activeAssignment.monthlyFee = monthlyFee;
+      activeAssignment.updatedAt = now;
+    }
+
+    await writeDb(db);
+    return member;
+  }
+
+  async getPlans(): Promise<MembershipPlan[]> {
+    const db = await readDb();
+    if (!db.plans || db.plans.length === 0) {
+      return MEMBERSHIP_PLANS.map((p) => ({ ...p, features: [...p.features] }));
+    }
+    return db.plans;
+  }
+
+  async updatePlans(plans: UpdatePlanInput[]): Promise<MembershipPlan[]> {
+    const db = await readDb();
+    const current =
+      db.plans && db.plans.length > 0
+        ? db.plans
+        : MEMBERSHIP_PLANS.map((p) => ({ ...p, features: [...p.features] }));
+
+    const updated = current.map((plan) => {
+      const incoming = plans.find((p) => p.id === plan.id);
+      if (!incoming) return plan;
+      if (incoming.price <= 0 || Number.isNaN(incoming.price)) {
+        throw new BusinessRuleError(`Price for ${plan.name} must be greater than zero.`);
+      }
+      return {
+        ...plan,
+        name: incoming.name.trim() || plan.name,
+        price: Number(incoming.price),
+        hours: incoming.hours.trim() || plan.hours,
+        description: incoming.description.trim() || plan.description,
+      };
+    });
+
+    db.plans = updated;
+    await writeDb(db);
+    return updated;
   }
 }

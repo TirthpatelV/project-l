@@ -962,3 +962,125 @@ export function AddSeatModal({
     </Dialog>
   );
 }
+
+export function RemoveSeatModal({
+  open,
+  seats,
+  onClose,
+  onSuccess,
+}: {
+  open: boolean;
+  seats: SeatWithDetails[];
+  onClose: () => void;
+  onSuccess: () => Promise<void>;
+}) {
+  const vacantSeats = seats.filter((s) => s.status === "vacant");
+  const [selectedSeatId, setSelectedSeatId] = useState(
+    () => vacantSeats[0]?.id || ""
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const selectedSeat = seats.find((s) => s.id === selectedSeatId);
+
+  async function handleRemove(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedSeatId) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/admin/seats/${selectedSeatId}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Unable to remove seat.");
+        return;
+      }
+      await onSuccess();
+      onClose();
+    } catch {
+      setError("Network error while removing seat.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-rose-700">
+            <Trash2 className="h-5 w-5" />
+            Remove Seat from Library
+          </DialogTitle>
+          <DialogDescription>
+            Select a vacant (Green) seat to permanently remove it from the layout.
+            Occupied or reserved seats must be released or cancelled first.
+          </DialogDescription>
+        </DialogHeader>
+
+        {error && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+            {error}
+          </div>
+        )}
+
+        {vacantSeats.length === 0 ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            No vacant seats are available to remove right now. Release an occupied
+            seat or cancel a reservation first.
+          </div>
+        ) : (
+          <form onSubmit={handleRemove} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Select Vacant Seat to Remove</Label>
+              <Select value={selectedSeatId} onValueChange={setSelectedSeatId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose a vacant seat" />
+                </SelectTrigger>
+                <SelectContent>
+                  {seats.map((seat) => (
+                    <SelectItem
+                      key={seat.id}
+                      value={seat.id}
+                      disabled={seat.status !== "vacant"}
+                    >
+                      {seat.seatNumber} — {seat.zone} (
+                      {seat.status === "vacant"
+                        ? "Vacant"
+                        : `${seat.status.toUpperCase()} — release first`}
+                      )
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {selectedSeat && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 text-xs text-rose-900">
+                Seat <span className="font-mono font-bold">{selectedSeat.seatNumber}</span>{" "}
+                ({selectedSeat.zone}) will be deleted from the reading hall layout and
+                logged in Seat History.
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={submitting || !selectedSeatId}
+              >
+                <Trash2 className="h-4 w-4" />
+                {submitting ? "Removing..." : "Confirm Remove Seat"}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

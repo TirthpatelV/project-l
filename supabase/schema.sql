@@ -220,3 +220,36 @@ values
   ('D7', 'D', 'Focus Cabin Zone', 31, 'vacant', true),
   ('D8', 'D', 'Focus Cabin Zone', 32, 'vacant', true)
 on conflict (seat_number) do nothing;
+
+-- 7. Membership Plans (Admin-configurable monthly fees)
+create table if not exists public.membership_plans (
+  id text primary key,
+  name text not null,
+  badge text,
+  price numeric(10, 2) not null check (price > 0),
+  period text not null default 'month',
+  hours text not null,
+  description text not null,
+  features jsonb not null default '[]'::jsonb,
+  highlighted boolean not null default false,
+  sort_order integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.membership_plans enable row level security;
+
+create policy "Public can read membership plans"
+  on public.membership_plans for select
+  using (true);
+
+create policy "Admins can manage membership plans"
+  on public.membership_plans for all
+  using (public.is_library_admin())
+  with check (public.is_library_admin());
+
+insert into public.membership_plans (id, name, badge, price, period, hours, description, features, highlighted, sort_order)
+values
+  ('half-day', 'Morning / Evening Shift', null, 900, 'month', '6 Hours Daily (6 AM–12 PM or 4 PM–10 PM)', 'Ideal for college students and working professionals who study in structured 6-hour blocks.', '["Dedicated reading zone seating","Dual-band high-speed Wi-Fi","Individual power socket & reading lamp","RO chilled & normal drinking water"]'::jsonb, false, 1),
+  ('full-day', 'Full-Day Standard Desk', 'Most Popular', 1500, 'month', 'Full Access (6:00 AM – 11:00 PM)', 'Our flagship plan for competitive exam aspirants and full-time learners seeking uninterrupted focus.', '["Fixed reserved seat for the entire month","Ergonomic cushioned chair & wide oak desk","Air-conditioned silent hall with acoustic baffling","24/7 CCTV security & biometric entry","Daily newspapers & current affairs magazines"]'::jsonb, true, 2),
+  ('premium-cabin', 'Premium Focus Cabin', 'Private Partition', 2200, 'month', 'Full Access + Personal Locker', 'Extra-wide private study cabin with high acoustic partitions and personal lockable storage.', '["Private partitioned study cabin (Zone D)","Personal lockable book & laptop locker","Priority power + USB-C fast charging port","Complimentary tea/coffee dispenser access","Flexible seat hold & priority renewal"]'::jsonb, false, 3)
+on conflict (id) do nothing;
