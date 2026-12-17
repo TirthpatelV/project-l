@@ -253,3 +253,21 @@ values
   ('full-day', 'Full-Day Standard Desk', 'Most Popular', 1500, 'month', 'Full Access (6:00 AM – 11:00 PM)', 'Our flagship plan for competitive exam aspirants and full-time learners seeking uninterrupted focus.', '["Fixed reserved seat for the entire month","Ergonomic cushioned chair & wide oak desk","Air-conditioned silent hall with acoustic baffling","24/7 CCTV security & biometric entry","Daily newspapers & current affairs magazines"]'::jsonb, true, 2),
   ('premium-cabin', 'Premium Focus Cabin', 'Private Partition', 2200, 'month', 'Full Access + Personal Locker', 'Extra-wide private study cabin with high acoustic partitions and personal lockable storage.', '["Private partitioned study cabin (Zone D)","Personal lockable book & laptop locker","Priority power + USB-C fast charging port","Complimentary tea/coffee dispenser access","Flexible seat hold & priority renewal"]'::jsonb, false, 3)
 on conflict (id) do nothing;
+
+-- 8. Site Settings (CMS for Homepage, Logo, Hero, Hours, Facilities, Contact & Maps)
+create table if not exists public.site_settings (
+  key text primary key,
+  content jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.site_settings enable row level security;
+
+create policy "Public can read site settings"
+  on public.site_settings for select
+  using (true);
+
+create policy "Admins can manage site settings"
+  on public.site_settings for all
+  using (public.is_library_admin())
+  with check (public.is_library_admin());

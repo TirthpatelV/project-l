@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { PublicNavbar } from "@/components/public/navbar";
 import { HeroSection } from "@/components/public/hero-section";
-import { LiveAvailabilityWidget } from "@/components/public/live-availability";
 import {
   AboutAndFacilities,
   ContactAndFooterSection,
@@ -10,44 +9,63 @@ import {
 } from "@/components/public/sections";
 import { getLibraryRepository } from "@/lib/data/repository";
 
-async function LiveAvailabilityLoader() {
+async function HomePageContent() {
   await connection();
   const repo = getLibraryRepository();
-  const initialData = await repo.getPublicAvailability();
-  return <LiveAvailabilityWidget initialData={initialData} />;
+  const [siteContent, plans] = await Promise.all([
+    repo.getSiteContent(),
+    repo.getPlans(),
+  ]);
+
+  return (
+    <div className="flex min-h-screen flex-col overflow-x-clip">
+      <PublicNavbar
+        brand={siteContent.brand}
+        phoneHref={siteContent.contact.phoneHref}
+        whatsappNumber={siteContent.contact.whatsappNumber}
+      />
+      <main className="flex-1">
+        <HeroSection
+          hero={siteContent.hero}
+          brandName={siteContent.brand.name}
+          phoneHref={siteContent.contact.phoneHref}
+          whatsappNumber={siteContent.contact.whatsappNumber}
+        />
+        <AboutAndFacilities
+          about={siteContent.about}
+          facilities={siteContent.facilities}
+        />
+        <MembershipPlansSection
+          plansSection={siteContent.plansSection}
+          plans={plans}
+          brandName={siteContent.brand.name}
+          whatsappNumber={siteContent.contact.whatsappNumber}
+        />
+        <ContactAndFooterSection
+          contact={siteContent.contact}
+          brand={siteContent.brand}
+        />
+      </main>
+    </div>
+  );
 }
 
-function AvailabilitySkeleton() {
+function HomePageSkeleton() {
   return (
-    <section className="mx-auto -mt-10 max-w-7xl px-4 sm:px-6 lg:px-8 relative z-10">
-      <div className="rounded-3xl border border-[#e5e2da] bg-white p-8 shadow-xl">
-        <div className="h-6 w-48 animate-pulse rounded bg-slate-200" />
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {[1, 2, 3].map((idx) => (
-            <div
-              key={idx}
-              className="h-28 animate-pulse rounded-2xl bg-slate-100"
-            />
-          ))}
-        </div>
+    <div className="flex min-h-screen flex-col bg-[#faf9f6]">
+      <div className="h-16 border-b border-[#e5e2da] bg-[#faf9f6]" />
+      <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
+        <div className="h-72 animate-pulse rounded-3xl bg-slate-200/70" />
+        <div className="h-44 animate-pulse rounded-3xl border border-[#e5e2da] bg-white" />
       </div>
-    </section>
+    </div>
   );
 }
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen flex flex-col">
-      <PublicNavbar />
-      <main className="flex-1">
-        <HeroSection />
-        <Suspense fallback={<AvailabilitySkeleton />}>
-          <LiveAvailabilityLoader />
-        </Suspense>
-        <AboutAndFacilities />
-        <MembershipPlansSection />
-        <ContactAndFooterSection />
-      </main>
-    </div>
+    <Suspense fallback={<HomePageSkeleton />}>
+      <HomePageContent />
+    </Suspense>
   );
 }

@@ -7,6 +7,7 @@ import type {
   Seat,
   SeatAssignment,
   SeatHistoryEntry,
+  SiteContent,
 } from "../types";
 
 export interface LocalDatabaseState {
@@ -16,6 +17,7 @@ export interface LocalDatabaseState {
   payments: Payment[];
   history: SeatHistoryEntry[];
   plans?: MembershipPlan[];
+  siteContent?: SiteContent;
 }
 
 export function createSeedDatabase(): LocalDatabaseState {

@@ -1,3 +1,5 @@
+import type { SiteContent } from "./types";
+
 export interface MembershipPlan {
   id: string;
   name: string;
@@ -11,12 +13,12 @@ export interface MembershipPlan {
 }
 
 export const LIBRARY_INFO = {
-  name: process.env.NEXT_PUBLIC_LIBRARY_NAME || "Luminary Reading Library",
-  shortName: "Luminary",
+  name: process.env.NEXT_PUBLIC_LIBRARY_NAME || "Madhuram Library",
+  shortName: "Madhuram",
   tagline: "Calm, Sunlit & Distraction-Free Study Spaces",
   description:
     "Designed for focused exam preparation, deep reading, and remote study. Enjoy ergonomic desks, quiet climate-controlled halls, high-speed fiber Wi-Fi, and dedicated monthly seat reservations.",
-  address: "2nd Floor, Vidya Arcade, University Road, Navrangpura, Ahmedabad 380009",
+  address: "2nd Floor, Dabhoi - Waghodia Ring Rd, opp. Nayara Petrol Pump, Uma Nagar, Soma Talav, Vadodara, Gujarat 390025",
   phoneDisplay: "+91 98765 43210",
   phoneHref: `tel:${process.env.NEXT_PUBLIC_LIBRARY_PHONE || "+919876543210"}`,
   whatsappNumber: process.env.NEXT_PUBLIC_LIBRARY_WHATSAPP || "919876543210",
@@ -26,9 +28,9 @@ export const LIBRARY_INFO = {
     { days: "Sunday & Holidays", time: "7:00 AM – 10:00 PM" },
   ],
   mapEmbedUrl:
-    "https://www.google.com/maps?q=University+Road,+Navrangpura,+Ahmedabad,+Gujarat&output=embed",
+    "https://www.google.com/maps?q=2nd+Floor,+Dabhoi+-+Waghodia+Ring+Rd,+opp.+Nayara+Petrol+Pump,+Uma+Nagar,+Soma+Talav,+Vadodara,+Gujarat+390025&output=embed",
   mapDirectUrl:
-    "https://www.google.com/maps/search/?api=1&query=University+Road+Navrangpura+Ahmedabad+Gujarat",
+    "https://www.google.com/maps/search/?api=1&query=2nd+Floor%2C+Dabhoi+-+Waghodia+Ring+Rd%2C+opp.+Nayara+Petrol+Pump%2C+Uma+Nagar%2C+Soma+Talav%2C+Vadodara%2C+Gujarat+390025",
   socials: [
     { label: "Instagram", href: "https://instagram.com", handle: "@luminarylibrary" },
     { label: "Facebook", href: "https://facebook.com", handle: "LuminaryReadingHall" },
@@ -37,11 +39,28 @@ export const LIBRARY_INFO = {
   ],
 };
 
-export function getWhatsAppEnquiryUrl(customMessage?: string): string {
+export function getWhatsAppEnquiryUrl(
+  customMessage?: string,
+  whatsappNumber?: string,
+  libraryName?: string
+): string {
+  const name = libraryName || LIBRARY_INFO.name;
+  const num = (whatsappNumber || LIBRARY_INFO.whatsappNumber).replace(/[^\d]/g, "");
   const message =
     customMessage ||
-    `Hello ${LIBRARY_INFO.name}, I would like to enquire about seat availability and monthly membership plans.`;
-  return `https://wa.me/${LIBRARY_INFO.whatsappNumber}?text=${encodeURIComponent(message)}`;
+    `Hello ${name}, I would like to enquire about seat availability and monthly membership plans.`;
+  return `https://wa.me/${num}?text=${encodeURIComponent(message)}`;
+}
+
+export function buildGoogleMapsUrls(addressOrQuery: string): {
+  mapEmbedUrl: string;
+  mapDirectUrl: string;
+} {
+  const encoded = encodeURIComponent(addressOrQuery.trim());
+  return {
+    mapEmbedUrl: `https://www.google.com/maps?q=${encoded}&output=embed`,
+    mapDirectUrl: `https://www.google.com/maps/search/?api=1&query=${encoded}`,
+  };
 }
 
 export const MEMBERSHIP_PLANS: MembershipPlan[] = [
@@ -139,3 +158,123 @@ export const FACILITIES = [
     description: "Smart attendance check-in and 24x7 HD CCTV coverage for complete peace of mind.",
   },
 ] as const;
+
+export const DEFAULT_SITE_CONTENT: SiteContent = {
+  brand: {
+    name: LIBRARY_INFO.name,
+    shortName: LIBRARY_INFO.shortName,
+    subtitle: "Smart Reading Hall",
+    logoUrl: "",
+  },
+  hero: {
+    tagline: LIBRARY_INFO.tagline,
+    titlePrefix: "Your Quiet Sanctuary for",
+    titleHighlight: "Deep Focus",
+    titleSuffix: "& Exam Success",
+    description: LIBRARY_INFO.description,
+    imageUrl: "/images/hero-library.jpg",
+    imageCaption: "4 Dedicated Study Zones • Acoustic Quiet Hall",
+    imageLocationLabel: "Soma Talav, Vadodara",
+    highlights: [
+      "Open 6:00 AM – 11:00 PM",
+      "300 Mbps Fiber Wi-Fi",
+      "Individual Power & Desk Lamp",
+    ],
+  },
+  about: {
+    eyebrow: "About Our Reading Library",
+    title: "Built for Uninterrupted Concentration & Daily Discipline",
+    description: `Studying at home often comes with household noise, unstable internet, and ergonomic fatigue. At ${LIBRARY_INFO.name}, every detail—from warm eye-care desk lamps and silent acoustic panels to fixed monthly seating—is crafted to help UPSC, CA, NEET, JEE, GATE, and remote learners achieve peak focus every day.`,
+    stats: [
+      { value: "17 hrs", label: "Daily Open Hours" },
+      { value: "100%", label: "Power Backup & Wi-Fi" },
+      { value: "4 Zones", label: "Window, Hall & Cabins" },
+    ],
+    hoursTitle: "Library Opening & Closing Hours",
+    hours: LIBRARY_INFO.hours.map((h) => ({ ...h })),
+    hoursNote:
+      "Reception & seat allocation desk operates 8:00 AM – 8:00 PM daily. Biometric entry remains active throughout all library hours.",
+  },
+  facilities: {
+    eyebrow: "Amenities & Infrastructure",
+    title: "Everything You Need for Marathon Study Sessions",
+    subtitle:
+      "Thoughtfully equipped desks, climate control, and quiet zones tailored for long hours without discomfort.",
+    items: FACILITIES.map((f) => ({
+      id: f.key,
+      icon: f.key,
+      title: f.title,
+      description: f.description,
+    })),
+  },
+  plansSection: {
+    eyebrow: "Monthly Membership Pricing",
+    title: "Transparent Monthly Plans, Zero Hidden Fees",
+    subtitle:
+      "Choose a flexible shift or reserve your own dedicated study seat for the entire month.",
+  },
+  contact: {
+    eyebrow: "Visit or Reach Out",
+    title: `Contact ${LIBRARY_INFO.name}`,
+    subtitle:
+      "Drop by for a free guided tour of our reading hall, or message us on WhatsApp to reserve your preferred desk.",
+    address: LIBRARY_INFO.address,
+    phoneDisplay: LIBRARY_INFO.phoneDisplay,
+    phoneHref: LIBRARY_INFO.phoneHref,
+    whatsappNumber: LIBRARY_INFO.whatsappNumber,
+    email: LIBRARY_INFO.email,
+    mapEmbedUrl: LIBRARY_INFO.mapEmbedUrl,
+    mapDirectUrl: LIBRARY_INFO.mapDirectUrl,
+    mapCaption: "Dabhoi - Waghodia Ring Rd, Soma Talav, Vadodara",
+    footerTagline:
+      "Calm, sunlit reading hall & smart seat management for focused study.",
+    socials: LIBRARY_INFO.socials.map((s) => ({ ...s })),
+  },
+};
+
+export function mergeSiteContent(partial?: Partial<SiteContent> | null): SiteContent {
+  if (!partial) return structuredClone(DEFAULT_SITE_CONTENT);
+  return {
+    brand: { ...DEFAULT_SITE_CONTENT.brand, ...partial.brand },
+    hero: {
+      ...DEFAULT_SITE_CONTENT.hero,
+      ...partial.hero,
+      highlights:
+        partial.hero?.highlights && partial.hero.highlights.length > 0
+          ? partial.hero.highlights
+          : [...DEFAULT_SITE_CONTENT.hero.highlights],
+    },
+    about: {
+      ...DEFAULT_SITE_CONTENT.about,
+      ...partial.about,
+      stats:
+        partial.about?.stats && partial.about.stats.length > 0
+          ? partial.about.stats
+          : DEFAULT_SITE_CONTENT.about.stats.map((s) => ({ ...s })),
+      hours:
+        partial.about?.hours && partial.about.hours.length > 0
+          ? partial.about.hours
+          : DEFAULT_SITE_CONTENT.about.hours.map((h) => ({ ...h })),
+    },
+    facilities: {
+      ...DEFAULT_SITE_CONTENT.facilities,
+      ...partial.facilities,
+      items:
+        partial.facilities?.items && partial.facilities.items.length > 0
+          ? partial.facilities.items
+          : DEFAULT_SITE_CONTENT.facilities.items.map((item) => ({ ...item })),
+    },
+    plansSection: {
+      ...DEFAULT_SITE_CONTENT.plansSection,
+      ...partial.plansSection,
+    },
+    contact: {
+      ...DEFAULT_SITE_CONTENT.contact,
+      ...partial.contact,
+      socials:
+        partial.contact?.socials && partial.contact.socials.length > 0
+          ? partial.contact.socials
+          : DEFAULT_SITE_CONTENT.contact.socials.map((s) => ({ ...s })),
+    },
+  };
+}

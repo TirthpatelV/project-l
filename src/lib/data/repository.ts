@@ -14,6 +14,7 @@ import type {
   Seat,
   SeatHistoryEntry,
   SeatWithDetails,
+  SiteContent,
   UpdatePlanInput,
 } from "../types";
 import { LocalLibraryRepository } from "./local-repository";
@@ -52,6 +53,8 @@ export interface LibraryRepository {
   getSeatHistory(limit?: number): Promise<SeatHistoryEntry[]>;
   getPlans(): Promise<MembershipPlan[]>;
   updatePlans(plans: UpdatePlanInput[]): Promise<MembershipPlan[]>;
+  getSiteContent(): Promise<SiteContent>;
+  updateSiteContent(content: SiteContent): Promise<SiteContent>;
 }
 
 export function getLibraryRepository(): LibraryRepository {

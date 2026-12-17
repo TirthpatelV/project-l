@@ -166,9 +166,103 @@ export interface MembershipPlan {
 export interface UpdatePlanInput {
   id: string;
   name: string;
+  badge?: string;
   price: number;
+  period: string;
   hours: string;
   description: string;
+  features: string[];
+  highlighted?: boolean;
+}
+
+export type FacilityIconKey =
+  | "wifi"
+  | "ac"
+  | "seating"
+  | "peaceful"
+  | "charging"
+  | "lockers"
+  | "water"
+  | "security"
+  | "book"
+  | "clock";
+
+export interface FacilityItem {
+  id: string;
+  icon: FacilityIconKey;
+  title: string;
+  description: string;
+}
+
+export interface LibraryHourSlot {
+  days: string;
+  time: string;
+}
+
+export interface AboutStatItem {
+  value: string;
+  label: string;
+}
+
+export interface SocialLinkItem {
+  label: string;
+  href: string;
+  handle?: string;
+}
+
+export interface SiteContent {
+  brand: {
+    name: string;
+    shortName: string;
+    subtitle: string;
+    logoUrl: string;
+  };
+  hero: {
+    tagline: string;
+    titlePrefix: string;
+    titleHighlight: string;
+    titleSuffix: string;
+    description: string;
+    imageUrl: string;
+    imageCaption: string;
+    imageLocationLabel: string;
+    highlights: string[];
+  };
+  about: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    stats: AboutStatItem[];
+    hoursTitle: string;
+    hours: LibraryHourSlot[];
+    hoursNote: string;
+  };
+  facilities: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    items: FacilityItem[];
+  };
+  plansSection: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+  };
+  contact: {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    address: string;
+    phoneDisplay: string;
+    phoneHref: string;
+    whatsappNumber: string;
+    email: string;
+    mapEmbedUrl: string;
+    mapDirectUrl: string;
+    mapCaption: string;
+    footerTagline: string;
+    socials: SocialLinkItem[];
+  };
 }
 
 export interface RecordPaymentInput {

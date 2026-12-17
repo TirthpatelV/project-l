@@ -564,7 +564,7 @@ export function OccupiedSeatModal({
           <div className="flex items-end justify-end">
             <a
               href={getWhatsAppEnquiryUrl(
-                `Hello ${seat.member.fullName}, this is a friendly reminder from Luminary Reading Library regarding seat ${seat.seatNumber} (membership valid until ${seat.assignment.expiryDate}).`
+                `Hello ${seat.member.fullName}, this is a friendly reminder from Madhuram Library regarding seat ${seat.seatNumber} (membership valid until ${seat.assignment.expiryDate}).`
               )}
               target="_blank"
               rel="noopener noreferrer"

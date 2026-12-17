@@ -185,7 +185,7 @@ export function MembersManager({
                   <td className="px-5 py-4 text-right">
                     <a
                       href={getWhatsAppEnquiryUrl(
-                        `Hello ${member.fullName}, greetings from Luminary Reading Library!`
+                        `Hello ${member.fullName}, greetings from Madhuram Library!`
                       )}
                       target="_blank"
                       rel="noopener noreferrer"

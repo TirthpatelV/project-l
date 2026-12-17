@@ -7,7 +7,7 @@ import {
   validateSeatTransfer,
 } from "../business-rules";
 import { createSupabaseServerClient } from "../supabase/server";
-import { MEMBERSHIP_PLANS } from "../library-config";
+import { MEMBERSHIP_PLANS, mergeSiteContent } from "../library-config";
 import type {
   AddSeatInput,
   AssignSeatInput,
@@ -24,6 +24,7 @@ import type {
   SeatAssignment,
   SeatHistoryEntry,
   SeatWithDetails,
+  SiteContent,
   UpdatePlanInput,
 } from "../types";
 import type { LibraryRepository } from "./repository";
@@ -836,24 +837,82 @@ export class SupabaseLibraryRepository implements LibraryRepository {
   async updatePlans(plans: UpdatePlanInput[]): Promise<MembershipPlan[]> {
     const supabase = await createSupabaseServerClient();
     const now = new Date().toISOString();
-    for (const plan of plans) {
-      if (plan.price <= 0 || Number.isNaN(plan.price)) {
-        throw new BusinessRuleError(`Price for ${plan.name} must be greater than zero.`);
+    if (!plans || plans.length === 0) {
+      throw new BusinessRuleError("At least one membership plan is required.");
+    }
+
+    const keepIds: string[] = [];
+    for (let idx = 0; idx < plans.length; idx++) {
+      const plan = plans[idx];
+      const name = plan.name.trim();
+      if (!name) {
+        throw new BusinessRuleError(`Plan #${idx + 1} must have a name.`);
       }
-      const { error } = await supabase
-        .from("membership_plans")
-        .update({
-          name: plan.name.trim(),
-          price: Number(plan.price),
-          hours: plan.hours.trim(),
-          description: plan.description.trim(),
-          updated_at: now,
-        })
-        .eq("id", plan.id);
+      if (plan.price <= 0 || Number.isNaN(plan.price)) {
+        throw new BusinessRuleError(`Price for ${name} must be greater than zero.`);
+      }
+      const id = plan.id.trim() || `plan-${idx + 1}-${Date.now()}`;
+      keepIds.push(id);
+
+      const { error } = await supabase.from("membership_plans").upsert({
+        id,
+        name,
+        badge: plan.badge?.trim() || null,
+        price: Number(plan.price),
+        period: plan.period?.trim() || "month",
+        hours: plan.hours.trim() || "Flexible Hours",
+        description: plan.description.trim() || "",
+        features: Array.isArray(plan.features)
+          ? plan.features.map((f) => f.trim()).filter(Boolean)
+          : [],
+        highlighted: Boolean(plan.highlighted),
+        sort_order: idx + 1,
+        updated_at: now,
+      });
       if (error) {
         throw new BusinessRuleError(error.message, 400);
       }
     }
+
+    const { data: existing } = await supabase.from("membership_plans").select("id");
+    const toDelete = (existing || [])
+      .map((r) => String(r.id))
+      .filter((id) => !keepIds.includes(id));
+    if (toDelete.length > 0) {
+      await supabase.from("membership_plans").delete().in("id", toDelete);
+    }
+
     return this.getPlans();
+  }
+
+  async getSiteContent(): Promise<SiteContent> {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("site_settings")
+      .select("content")
+      .eq("key", "homepage")
+      .maybeSingle();
+
+    if (error || !data?.content) {
+      return mergeSiteContent(null);
+    }
+    return mergeSiteContent(data.content as Partial<SiteContent>);
+  }
+
+  async updateSiteContent(content: SiteContent): Promise<SiteContent> {
+    const merged = mergeSiteContent(content);
+    if (!merged.brand.name.trim()) {
+      throw new BusinessRuleError("Library name cannot be empty.");
+    }
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.from("site_settings").upsert({
+      key: "homepage",
+      content: merged,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) {
+      throw new BusinessRuleError(error.message, 400);
+    }
+    return merged;
   }
 }

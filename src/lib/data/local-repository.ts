@@ -10,7 +10,7 @@ import {
   validateSeatRemoval,
   validateSeatTransfer,
 } from "../business-rules";
-import { MEMBERSHIP_PLANS } from "../library-config";
+import { MEMBERSHIP_PLANS, mergeSiteContent } from "../library-config";
 import type {
   AddSeatInput,
   AssignSeatInput,
@@ -27,6 +27,7 @@ import type {
   SeatAssignment,
   SeatHistoryEntry,
   SeatWithDetails,
+  SiteContent,
   UpdatePlanInput,
 } from "../types";
 import type { LibraryRepository } from "./repository";
@@ -717,28 +718,52 @@ export class LocalLibraryRepository implements LibraryRepository {
 
   async updatePlans(plans: UpdatePlanInput[]): Promise<MembershipPlan[]> {
     const db = await readDb();
-    const current =
-      db.plans && db.plans.length > 0
-        ? db.plans
-        : MEMBERSHIP_PLANS.map((p) => ({ ...p, features: [...p.features] }));
+    if (!plans || plans.length === 0) {
+      throw new BusinessRuleError("At least one membership plan is required.");
+    }
 
-    const updated = current.map((plan) => {
-      const incoming = plans.find((p) => p.id === plan.id);
-      if (!incoming) return plan;
-      if (incoming.price <= 0 || Number.isNaN(incoming.price)) {
-        throw new BusinessRuleError(`Price for ${plan.name} must be greater than zero.`);
+    const updated: MembershipPlan[] = plans.map((incoming, idx) => {
+      const name = incoming.name.trim();
+      if (!name) {
+        throw new BusinessRuleError(`Plan #${idx + 1} must have a name.`);
       }
+      if (incoming.price <= 0 || Number.isNaN(incoming.price)) {
+        throw new BusinessRuleError(`Price for ${name} must be greater than zero.`);
+      }
+      const features = Array.isArray(incoming.features)
+        ? incoming.features.map((f) => f.trim()).filter(Boolean)
+        : [];
       return {
-        ...plan,
-        name: incoming.name.trim() || plan.name,
+        id: incoming.id.trim() || `plan-${idx + 1}-${Date.now()}`,
+        name,
+        badge: incoming.badge?.trim() || undefined,
         price: Number(incoming.price),
-        hours: incoming.hours.trim() || plan.hours,
-        description: incoming.description.trim() || plan.description,
+        period: incoming.period?.trim() || "month",
+        hours: incoming.hours.trim() || "Flexible Hours",
+        description: incoming.description.trim() || "",
+        features,
+        highlighted: Boolean(incoming.highlighted),
       };
     });
 
     db.plans = updated;
     await writeDb(db);
     return updated;
+  }
+
+  async getSiteContent(): Promise<SiteContent> {
+    const db = await readDb();
+    return mergeSiteContent(db.siteContent);
+  }
+
+  async updateSiteContent(content: SiteContent): Promise<SiteContent> {
+    const db = await readDb();
+    const merged = mergeSiteContent(content);
+    if (!merged.brand.name.trim()) {
+      throw new BusinessRuleError("Library name cannot be empty.");
+    }
+    db.siteContent = merged;
+    await writeDb(db);
+    return merged;
   }
 }
