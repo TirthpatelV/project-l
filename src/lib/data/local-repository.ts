@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import fs from "fs/promises";
+import os from "os";
 import path from "path";
 import { format } from "date-fns";
 import {
@@ -33,10 +34,13 @@ import type {
 import type { LibraryRepository } from "./repository";
 import { createSeedDatabase, type LocalDatabaseState } from "./seed";
 
-const DATA_DIR = path.join(process.cwd(), ".local-data");
+const DATA_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "madhuram-library-data")
+  : path.join(process.cwd(), ".local-data");
 const DB_FILE = path.join(DATA_DIR, "library-db.json");
 
 let ioQueue: Promise<unknown> = Promise.resolve();
+let memoryFallbackDb: LocalDatabaseState | null = null;
 
 function serializeIo<T>(fn: () => Promise<T>): Promise<T> {
   const next = ioQueue.then(fn, fn);
@@ -48,19 +52,28 @@ async function readDb(): Promise<LocalDatabaseState> {
   return serializeIo(async () => {
     try {
       const raw = await fs.readFile(DB_FILE, "utf8");
-      return JSON.parse(raw) as LocalDatabaseState;
+      const parsed = JSON.parse(raw) as LocalDatabaseState;
+      memoryFallbackDb = parsed;
+      return parsed;
     } catch {
-      await fs.mkdir(DATA_DIR, { recursive: true });
-      const seed = createSeedDatabase();
+      const seed = memoryFallbackDb ?? createSeedDatabase();
+      memoryFallbackDb = seed;
       try {
+        await fs.mkdir(DATA_DIR, { recursive: true });
         await fs.writeFile(DB_FILE, JSON.stringify(seed, null, 2), {
           encoding: "utf8",
           flag: "wx",
         });
         return seed;
       } catch {
-        const raw = await fs.readFile(DB_FILE, "utf8");
-        return JSON.parse(raw) as LocalDatabaseState;
+        try {
+          const raw = await fs.readFile(DB_FILE, "utf8");
+          const parsed = JSON.parse(raw) as LocalDatabaseState;
+          memoryFallbackDb = parsed;
+          return parsed;
+        } catch {
+          return seed;
+        }
       }
     }
   });
@@ -68,10 +81,15 @@ async function readDb(): Promise<LocalDatabaseState> {
 
 async function writeDb(state: LocalDatabaseState): Promise<void> {
   return serializeIo(async () => {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    const tempFile = `${DB_FILE}.${process.pid}.${crypto.randomUUID()}.tmp`;
-    await fs.writeFile(tempFile, JSON.stringify(state, null, 2), "utf8");
-    await fs.rename(tempFile, DB_FILE);
+    memoryFallbackDb = state;
+    try {
+      await fs.mkdir(DATA_DIR, { recursive: true });
+      const tempFile = `${DB_FILE}.${process.pid}.${crypto.randomUUID()}.tmp`;
+      await fs.writeFile(tempFile, JSON.stringify(state, null, 2), "utf8");
+      await fs.rename(tempFile, DB_FILE);
+    } catch {
+      // Keep in-memory state if filesystem is read-only
+    }
   });
 }
 
