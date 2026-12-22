@@ -25,3 +25,13 @@ export async function POST(request: NextRequest) {
     return { seat: seats[0], seats, stats };
   });
 }
+
+export async function DELETE(request: NextRequest) {
+  return withAdmin(async (adminEmail) => {
+    const body = (await request.json()) as { seatIds?: string[] };
+    const repo = getLibraryRepository();
+    const removedCount = await repo.removeSeats(body.seatIds || [], adminEmail);
+    const stats = await repo.getDashboardStats();
+    return { removedCount, stats };
+  });
+}

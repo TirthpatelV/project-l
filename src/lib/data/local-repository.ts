@@ -520,28 +520,45 @@ export class LocalLibraryRepository implements LibraryRepository {
   }
 
   async removeSeat(seatId: string, adminEmail: string): Promise<void> {
+    await this.removeSeats([seatId], adminEmail);
+  }
+
+  async removeSeats(seatIds: string[], adminEmail: string): Promise<number> {
+    const uniqueIds = Array.from(new Set(seatIds.filter(Boolean)));
+    if (uniqueIds.length === 0) {
+      throw new BusinessRuleError("Please select at least one vacant seat to remove.");
+    }
+
     const db = await readDb();
-    const seatIndex = db.seats.findIndex((s) => s.id === seatId);
-    const seat = db.seats[seatIndex];
+    const targetSeats: Seat[] = [];
+    for (const seatId of uniqueIds) {
+      const seat = db.seats.find((s) => s.id === seatId);
+      validateSeatRemoval(seat);
+      targetSeats.push(seat!);
+    }
 
-    validateSeatRemoval(seat);
+    const now = new Date().toISOString();
+    const removeSet = new Set(uniqueIds);
+    db.seats = db.seats.filter((s) => !removeSet.has(s.id));
 
-    db.seats.splice(seatIndex, 1);
-    db.history.unshift({
-      id: `hist-${crypto.randomUUID().slice(0, 8)}`,
-      seatId: null,
-      seatNumber: seat.seatNumber,
-      memberId: null,
-      memberName: null,
-      action: "seat_removed",
-      previousStatus: seat.status,
-      newStatus: null,
-      details: `Removed vacant seat ${seat.seatNumber} (${seat.zone})`,
-      performedBy: adminEmail,
-      createdAt: new Date().toISOString(),
-    });
+    for (const seat of targetSeats) {
+      db.history.unshift({
+        id: `hist-${crypto.randomUUID().slice(0, 8)}`,
+        seatId: null,
+        seatNumber: seat.seatNumber,
+        memberId: null,
+        memberName: null,
+        action: "seat_removed",
+        previousStatus: seat.status,
+        newStatus: null,
+        details: `Removed vacant seat ${seat.seatNumber} (${seat.zone})`,
+        performedBy: adminEmail,
+        createdAt: now,
+      });
+    }
 
     await writeDb(db);
+    return targetSeats.length;
   }
 
   async getMembers(): Promise<MemberWithSeat[]> {

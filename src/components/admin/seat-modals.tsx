@@ -1019,32 +1019,70 @@ export function RemoveSeatModal({
   onSuccess: () => Promise<void>;
 }) {
   const vacantSeats = seats.filter((s) => s.status === "vacant");
+  const [mode, setMode] = useState<"single" | "rows" | "all">("single");
   const [selectedSeatId, setSelectedSeatId] = useState(
     () => vacantSeats[0]?.id || ""
   );
+  const [selectedRows, setSelectedRows] = useState<string[]>([]);
+  const [confirmAll, setConfirmAll] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const rowSummaries = Array.from(
+    seats.reduce((map, seat) => {
+      const row = seat.rowLabel.toUpperCase();
+      const entry = map.get(row) || { row, total: 0, vacantIds: [] as string[] };
+      entry.total += 1;
+      if (seat.status === "vacant") entry.vacantIds.push(seat.id);
+      map.set(row, entry);
+      return map;
+    }, new Map<string, { row: string; total: number; vacantIds: string[] }>())
+  )
+    .map(([, v]) => v)
+    .sort((a, b) => a.row.localeCompare(b.row));
+
   const selectedSeat = seats.find((s) => s.id === selectedSeatId);
+  const rowSeatIds = rowSummaries
+    .filter((r) => selectedRows.includes(r.row))
+    .flatMap((r) => r.vacantIds);
+
+  const targetSeatIds =
+    mode === "single"
+      ? selectedSeatId
+        ? [selectedSeatId]
+        : []
+      : mode === "rows"
+        ? rowSeatIds
+        : vacantSeats.map((s) => s.id);
+
+  function toggleRow(row: string) {
+    setSelectedRows((prev) =>
+      prev.includes(row) ? prev.filter((r) => r !== row) : [...prev, row]
+    );
+  }
 
   async function handleRemove(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedSeatId) return;
+    if (targetSeatIds.length === 0) return;
     setError(null);
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/admin/seats/${selectedSeatId}`, {
+      const res = await fetch("/api/admin/seats", {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seatIds: targetSeatIds }),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setError(json.error || "Unable to remove seat.");
+        setError(json.error || "Unable to remove seat(s).");
         return;
       }
+      setSelectedRows([]);
+      setConfirmAll(false);
       await onSuccess();
       onClose();
     } catch {
-      setError("Network error while removing seat.");
+      setError("Network error while removing seat(s).");
     } finally {
       setSubmitting(false);
     }
@@ -1056,11 +1094,11 @@ export function RemoveSeatModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-rose-700">
             <Trash2 className="h-5 w-5" />
-            Remove Seat from Library
+            Remove Seats from Library
           </DialogTitle>
           <DialogDescription>
-            Select a vacant (Green) seat to permanently remove it from the layout.
-            Occupied or reserved seats must be released or cancelled first.
+            Remove a single vacant seat, entire selected rows, or all vacant seats.
+            Occupied or reserved seats must be released first.
           </DialogDescription>
         </DialogHeader>
 
@@ -1077,35 +1115,140 @@ export function RemoveSeatModal({
           </div>
         ) : (
           <form onSubmit={handleRemove} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label>Select Vacant Seat to Remove</Label>
-              <Select value={selectedSeatId} onValueChange={setSelectedSeatId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose a vacant seat" />
-                </SelectTrigger>
-                <SelectContent>
-                  {seats.map((seat) => (
-                    <SelectItem
-                      key={seat.id}
-                      value={seat.id}
-                      disabled={seat.status !== "vacant"}
-                    >
-                      {seat.seatNumber} — {seat.zone} (
-                      {seat.status === "vacant"
-                        ? "Vacant"
-                        : `${seat.status.toUpperCase()} — release first`}
-                      )
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            {/* Mode Switcher */}
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setMode("single")}
+                className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  mode === "single"
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Single Seat
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("rows")}
+                className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  mode === "rows"
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Selected Rows
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("all")}
+                className={`rounded-lg py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  mode === "all"
+                    ? "bg-rose-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:text-rose-700"
+                }`}
+              >
+                All Vacant
+              </button>
             </div>
 
-            {selectedSeat && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 text-xs text-rose-900">
-                Seat <span className="font-mono font-bold">{selectedSeat.seatNumber}</span>{" "}
-                ({selectedSeat.zone}) will be deleted from the reading hall layout and
-                logged in Seat History.
+            {mode === "single" && (
+              <>
+                <div className="space-y-1.5">
+                  <Label>Select Vacant Seat to Remove</Label>
+                  <Select value={selectedSeatId} onValueChange={setSelectedSeatId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose a vacant seat" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-60">
+                      {seats.map((seat) => (
+                        <SelectItem
+                          key={seat.id}
+                          value={seat.id}
+                          disabled={seat.status !== "vacant"}
+                        >
+                          {seat.seatNumber} — {seat.zone} (
+                          {seat.status === "vacant"
+                            ? "Vacant"
+                            : `${seat.status.toUpperCase()} — release first`}
+                          )
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {selectedSeat && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 text-xs text-rose-900">
+                    Seat <span className="font-mono font-bold">{selectedSeat.seatNumber}</span>{" "}
+                    ({selectedSeat.zone}) will be deleted from the reading hall layout and
+                    logged in Seat History.
+                  </div>
+                )}
+              </>
+            )}
+
+            {mode === "rows" && (
+              <div className="space-y-2.5">
+                <Label>Select Rows to Remove Vacant Seats</Label>
+                <div className="max-h-52 space-y-1.5 overflow-y-auto pr-1">
+                  {rowSummaries.map((item) => {
+                    const checked = selectedRows.includes(item.row);
+                    const disabled = item.vacantIds.length === 0;
+                    return (
+                      <label
+                        key={item.row}
+                        className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs transition ${
+                          disabled
+                            ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
+                            : checked
+                              ? "cursor-pointer border-rose-300 bg-rose-50/70 text-rose-900"
+                              : "cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            disabled={disabled}
+                            checked={checked}
+                            onChange={() => toggleRow(item.row)}
+                            className="h-4 w-4 accent-rose-600"
+                          />
+                          <span className="font-bold">Row {item.row}</span>
+                        </div>
+                        <span className="font-mono text-[11px]">
+                          {item.vacantIds.length} vacant / {item.total} total
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {rowSeatIds.length > 0 && (
+                  <p className="text-xs font-medium text-rose-700">
+                    {rowSeatIds.length} vacant seat(s) in {selectedRows.length} row(s)
+                    will be removed.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {mode === "all" && (
+              <div className="space-y-3">
+                <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs leading-relaxed text-rose-900">
+                  This will permanently delete all{" "}
+                  <strong>{vacantSeats.length} vacant seats</strong> from the reading
+                  hall layout. Occupied or reserved seats ({seats.length - vacantSeats.length})
+                  will remain untouched.
+                </div>
+                <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={confirmAll}
+                    onChange={(e) => setConfirmAll(e.target.checked)}
+                    className="h-4 w-4 accent-rose-600"
+                  />
+                  Confirm removing all {vacantSeats.length} vacant seats
+                </label>
               </div>
             )}
 
@@ -1116,10 +1259,18 @@ export function RemoveSeatModal({
               <Button
                 type="submit"
                 variant="destructive"
-                disabled={submitting || !selectedSeatId}
+                disabled={
+                  submitting ||
+                  targetSeatIds.length === 0 ||
+                  (mode === "all" && !confirmAll)
+                }
               >
                 <Trash2 className="h-4 w-4" />
-                {submitting ? "Removing..." : "Confirm Remove Seat"}
+                {submitting
+                  ? "Removing..."
+                  : mode === "single"
+                    ? "Remove Seat"
+                    : `Remove ${targetSeatIds.length} Seats`}
               </Button>
             </DialogFooter>
           </form>

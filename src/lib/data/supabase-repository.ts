@@ -537,23 +537,50 @@ export class SupabaseLibraryRepository implements LibraryRepository {
   }
 
   async removeSeat(seatId: string, adminEmail: string): Promise<void> {
+    await this.removeSeats([seatId], adminEmail);
+  }
+
+  async removeSeats(seatIds: string[], adminEmail: string): Promise<number> {
+    const uniqueIds = Array.from(new Set(seatIds.filter(Boolean)));
+    if (uniqueIds.length === 0) {
+      throw new BusinessRuleError("Please select at least one vacant seat to remove.");
+    }
+
     const supabase = await createSupabaseServerClient();
-    const { data: row } = await supabase.from("seats").select("*").eq("id", seatId).single();
-    const seat = row ? mapSeat(row as SeatRow) : undefined;
-    validateSeatRemoval(seat);
+    const { data: rows, error: fetchError } = await supabase
+      .from("seats")
+      .select("*")
+      .in("id", uniqueIds);
 
-    await supabase.from("seat_history").insert({
+    if (fetchError) {
+      throw new BusinessRuleError(fetchError.message, 400);
+    }
+
+    const foundMap = new Map(
+      (rows || []).map((r) => [String(r.id), mapSeat(r as SeatRow)])
+    );
+    const targetSeats: Seat[] = [];
+    for (const id of uniqueIds) {
+      const seat = foundMap.get(id);
+      validateSeatRemoval(seat);
+      targetSeats.push(seat!);
+    }
+
+    const historyRows = targetSeats.map((seat) => ({
       seat_id: null,
-      seat_number: seat!.seatNumber,
+      seat_number: seat.seatNumber,
       action: "seat_removed",
-      previous_status: seat!.status,
+      previous_status: seat.status,
       new_status: null,
-      details: `Removed vacant seat ${seat!.seatNumber} (${seat!.zone})`,
+      details: `Removed vacant seat ${seat.seatNumber} (${seat.zone})`,
       performed_by: adminEmail,
-    });
+    }));
+    await supabase.from("seat_history").insert(historyRows);
 
-    const { error } = await supabase.from("seats").delete().eq("id", seatId);
+    const { error } = await supabase.from("seats").delete().in("id", uniqueIds);
     if (error) throw new BusinessRuleError(error.message, 500);
+
+    return targetSeats.length;
   }
 
   async getMembers(): Promise<MemberWithSeat[]> {
