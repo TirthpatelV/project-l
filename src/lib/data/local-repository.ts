@@ -28,6 +28,7 @@ import type {
   Seat,
   SeatAssignment,
   SeatHistoryEntry,
+  SeatStatus,
   SeatWithDetails,
   SiteContent,
   UpdatePlanInput,
@@ -482,6 +483,10 @@ export class LocalLibraryRepository implements LibraryRepository {
     }
 
     const now = new Date().toISOString();
+    const initialStatus: SeatStatus =
+      input.status === "occupied" || input.status === "reserved"
+        ? input.status
+        : "vacant";
     let nextSort = db.seats.reduce((max, s) => Math.max(max, s.sortOrder), 0) + 1;
     const createdSeats: Seat[] = [];
 
@@ -492,7 +497,7 @@ export class LocalLibraryRepository implements LibraryRepository {
         rowLabel: input.rowLabel.trim().toUpperCase() || normalizedNumber.charAt(0),
         zone: input.zone.trim() || "Quiet Zone",
         sortOrder: nextSort++,
-        status: "vacant",
+        status: initialStatus,
         hasPowerOutlet: input.hasPowerOutlet ?? true,
         notes: input.notes?.trim() || null,
         createdAt: now,
@@ -508,8 +513,8 @@ export class LocalLibraryRepository implements LibraryRepository {
         memberName: null,
         action: "seat_added",
         previousStatus: null,
-        newStatus: "vacant",
-        details: `Added new seat ${newSeat.seatNumber} in ${newSeat.zone}`,
+        newStatus: initialStatus,
+        details: `Added new ${initialStatus} seat ${newSeat.seatNumber} in ${newSeat.zone}`,
         performedBy: adminEmail,
         createdAt: now,
       });

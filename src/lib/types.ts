@@ -153,6 +153,7 @@ export interface AddSeatInput {
   notes?: string;
   count?: number;
   rowColor?: RowColorKey;
+  status?: SeatStatus;
 }
 
 export interface CreateMemberInput {

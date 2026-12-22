@@ -24,6 +24,7 @@ import type {
   Seat,
   SeatAssignment,
   SeatHistoryEntry,
+  SeatStatus,
   SeatWithDetails,
   SiteContent,
   UpdatePlanInput,
@@ -503,12 +504,17 @@ export class SupabaseLibraryRepository implements LibraryRepository {
       .limit(1);
     let nextOrder = existing && existing.length > 0 ? existing[0].sort_order + 1 : 1;
 
+    const initialStatus: SeatStatus =
+      input.status === "occupied" || input.status === "reserved"
+        ? input.status
+        : "vacant";
+
     const rowsToInsert = seatNumbers.map((normalized) => ({
       seat_number: normalized,
       row_label: input.rowLabel.trim().toUpperCase() || normalized.charAt(0),
       zone: input.zone.trim() || "Quiet Zone",
       sort_order: nextOrder++,
-      status: "vacant" as const,
+      status: initialStatus,
       has_power_outlet: input.hasPowerOutlet ?? true,
       notes: input.notes?.trim() || null,
     }));
@@ -527,8 +533,8 @@ export class SupabaseLibraryRepository implements LibraryRepository {
       seat_number: row.seat_number,
       action: "seat_added",
       previous_status: null,
-      new_status: "vacant",
-      details: `Added new seat ${row.seat_number} in ${row.zone}`,
+      new_status: initialStatus,
+      details: `Added new ${initialStatus} seat ${row.seat_number} in ${row.zone}`,
       performed_by: adminEmail,
     }));
     await supabase.from("seat_history").insert(historyRows);

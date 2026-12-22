@@ -42,7 +42,13 @@ import {
   ROW_COLOR_THEMES,
   getWhatsAppEnquiryUrl,
 } from "@/lib/library-config";
-import type { MemberWithSeat, PaymentStatus, RowColorKey, SeatWithDetails } from "@/lib/types";
+import type {
+  MemberWithSeat,
+  PaymentStatus,
+  RowColorKey,
+  SeatStatus,
+  SeatWithDetails,
+} from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
 
 interface VacantModalProps {
@@ -437,7 +443,42 @@ export function OccupiedSeatModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!seat || !seat.assignment || !seat.member) return null;
+  if (!seat) return null;
+
+  if (!seat.assignment || !seat.member) {
+    return (
+      <Dialog open={!!seat} onOpenChange={(isOpen) => !isOpen && onClose()}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-rose-700">
+              Seat {seat.seatNumber} — Occupied
+            </DialogTitle>
+            <DialogDescription>
+              This seat is marked as Occupied without a linked member profile.
+            </DialogDescription>
+          </DialogHeader>
+          {error && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+              {error}
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Close
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={submitting}
+              onClick={() => void handleRelease()}
+            >
+              {submitting ? "Updating..." : "Release to Vacant"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   const daysLeft = differenceInDays(parseISO(seat.assignment.expiryDate), new Date());
 
@@ -681,7 +722,46 @@ export function ReservedSeatModal({
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!seat || !seat.assignment || !seat.member) return null;
+  if (!seat) return null;
+
+  if (!seat.assignment || !seat.member) {
+    return (
+      <Dialog open={!!seat} onOpenChange={(isOpen) => !isOpen && onClose()}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-700">
+              Seat {seat.seatNumber} — Reserved
+            </DialogTitle>
+            <DialogDescription>
+              This seat is marked as Reserved without a linked member profile.
+            </DialogDescription>
+          </DialogHeader>
+          {error && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+              {error}
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submitting}
+              onClick={() => void handleCancelReservation()}
+            >
+              Mark Vacant
+            </Button>
+            <Button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleConvertToOccupied()}
+            >
+              {submitting ? "Updating..." : "Mark Occupied"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   async function handleConvertToOccupied() {
     if (!seat) return;
@@ -850,6 +930,7 @@ export function AddSeatModal({
 }) {
   const [seatNumber, setSeatNumber] = useState("");
   const [count, setCount] = useState("1");
+  const [status, setStatus] = useState<SeatStatus>("vacant");
   const [rowLabel, setRowLabel] = useState("E");
   const [sectionType, setSectionType] = useState<"general" | "premium">("general");
   const [rowColor, setRowColor] = useState<RowColorKey>("green");
@@ -874,6 +955,7 @@ export function AddSeatModal({
         body: JSON.stringify({
           seatNumber,
           count: seatCount,
+          status,
           rowLabel,
           rowColor,
           zone,
@@ -887,6 +969,7 @@ export function AddSeatModal({
       }
       setSeatNumber("");
       setCount("1");
+      setStatus("vacant");
       await onSuccess();
       onClose();
     } catch {
@@ -905,7 +988,8 @@ export function AddSeatModal({
             Add New Reading Seat{seatCount > 1 ? "s" : ""}
           </DialogTitle>
           <DialogDescription>
-            New seats start as Vacant (Green) and appear immediately in the seat layout.
+            Choose how many seats to add, their initial status (Vacant, Occupied, or
+            Reserved), and section color.
           </DialogDescription>
         </DialogHeader>
 
@@ -933,6 +1017,48 @@ export function AddSeatModal({
                 })}
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Initial Seat Status</Label>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setStatus("vacant")}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                  status === "vacant"
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-600"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                }`}
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                Vacant
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatus("occupied")}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                  status === "occupied"
+                    ? "border-rose-600 bg-rose-50 text-rose-900 ring-1 ring-rose-600"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                }`}
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                Occupied
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatus("reserved")}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                  status === "reserved"
+                    ? "border-amber-500 bg-amber-50 text-amber-900 ring-1 ring-amber-500"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                }`}
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                Reserved
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
