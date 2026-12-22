@@ -1,4 +1,5 @@
 import { ArrowRight, CheckCircle2, MapPin, MessageCircle, Sparkles } from "lucide-react";
+import { HeroImageSlider } from "@/components/public/hero-slider";
 import { getWhatsAppEnquiryUrl } from "@/lib/library-config";
 import type { SiteContent } from "@/lib/types";
 
@@ -13,6 +14,10 @@ export function HeroSection({
   whatsappNumber: string;
 }) {
   const whatsappUrl = getWhatsAppEnquiryUrl(undefined, whatsappNumber, brandName);
+  const slides =
+    hero.images && hero.images.length > 0
+      ? hero.images
+      : [hero.imageUrl || "/images/hero-library.jpg"];
 
   return (
     <section
@@ -33,25 +38,15 @@ export function HeroSection({
             {hero.titleSuffix}
           </h1>
 
-          {/* Framed photo directly below headline */}
+          {/* Horizontal slide of hero images directly below headline */}
           <div className="relative w-full overflow-hidden rounded-2xl border border-[#e5e2da] bg-white p-1.5 shadow-lg shadow-slate-900/10">
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-slate-100">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={hero.imageUrl || "/images/hero-library.jpg"}
-                alt={`Interior of ${brandName}`}
-                className="h-full w-full object-cover"
-              />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/30 to-transparent px-3 pb-2.5 pt-8 text-white">
-                <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="truncate font-semibold">{hero.imageCaption}</span>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 font-mono text-[10px] font-semibold backdrop-blur-sm">
-                    <MapPin className="h-2.5 w-2.5" />
-                    {hero.imageLocationLabel}
-                  </span>
-                </div>
-              </div>
-            </div>
+            <HeroImageSlider
+              images={slides}
+              altPrefix={`Interior of ${brandName}`}
+              caption={hero.imageCaption}
+              locationLabel={hero.imageLocationLabel}
+              overlayCaption
+            />
           </div>
 
           <p className="text-sm leading-relaxed text-slate-600">{hero.description}</p>
@@ -136,14 +131,10 @@ export function HeroSection({
 
           <div className="min-w-0 md:col-span-6">
             <div className="relative overflow-hidden rounded-3xl border border-[#e5e2da] bg-white p-2.5 shadow-2xl shadow-slate-900/10">
-              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-slate-100">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={hero.imageUrl || "/images/hero-library.jpg"}
-                  alt={`Interior of ${brandName}`}
-                  className="h-full w-full object-cover"
-                />
-              </div>
+              <HeroImageSlider
+                images={slides}
+                altPrefix={`Interior of ${brandName}`}
+              />
               <div className="mt-2.5 flex items-center justify-between gap-3 rounded-xl bg-[#faf9f6] px-4 py-2.5 text-xs text-slate-600">
                 <span className="truncate font-semibold text-slate-800">
                   {hero.imageCaption}

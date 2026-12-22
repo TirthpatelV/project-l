@@ -224,6 +224,7 @@ export interface SiteContent {
     titleSuffix: string;
     description: string;
     imageUrl: string;
+    images?: string[];
     imageCaption: string;
     imageLocationLabel: string;
     highlights: string[];

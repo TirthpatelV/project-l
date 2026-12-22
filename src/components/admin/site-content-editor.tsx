@@ -446,59 +446,188 @@ export function SiteContentEditor({
               />
             </div>
 
-            <div className="space-y-3 rounded-2xl border border-[#e5e2da] bg-[#faf9f6] p-4">
-              <Label>Hero Banner Image</Label>
-              <div className="aspect-[16/9] max-w-md overflow-hidden rounded-xl border border-[#e5e2da] bg-white">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={content.hero.imageUrl || "/images/hero-library.jpg"}
-                  alt="Hero preview"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <div className="flex flex-col gap-2.5 sm:flex-row">
-                <Input
-                  value={content.hero.imageUrl}
-                  placeholder="/images/hero-library.jpg or https://..."
-                  onChange={(e) =>
-                    setContent((prev) => ({
-                      ...prev,
-                      hero: { ...prev.hero, imageUrl: e.target.value },
-                    }))
-                  }
-                />
-                <div className="flex gap-2">
-                  <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#dedad0] bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 whitespace-nowrap">
-                    <Upload className="h-4 w-4 text-teal-700" />
-                    Upload Photo
+            <div className="space-y-4 rounded-2xl border border-[#e5e2da] bg-[#faf9f6] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <Label>Hero Banner Photos (Horizontal Slider)</Label>
+                  <p className="text-xs text-slate-500">
+                    Add multiple photos to display as an auto-sliding horizontal carousel in the hero section.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800 whitespace-nowrap">
+                    <Plus className="h-3.5 w-3.5" />
+                    Upload & Add Slide
                     <input
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={(e) =>
-                        void handleImageUpload(e.target.files?.[0], 1280, (url) =>
-                          setContent((prev) => ({
-                            ...prev,
-                            hero: { ...prev.hero, imageUrl: url },
-                          }))
-                        )
-                      }
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        void handleImageUpload(file, 1280, (url) =>
+                          setContent((prev) => {
+                            const current =
+                              prev.hero.images && prev.hero.images.length > 0
+                                ? prev.hero.images
+                                : [prev.hero.imageUrl || "/images/hero-library.jpg"];
+                            const next = [...current, url];
+                            return {
+                              ...prev,
+                              hero: {
+                                ...prev.hero,
+                                imageUrl: next[0],
+                                images: next,
+                              },
+                            };
+                          })
+                        );
+                      }}
                     />
                   </label>
                   <Button
                     type="button"
                     variant="outline"
+                    size="sm"
                     onClick={() =>
-                      setContent((prev) => ({
-                        ...prev,
-                        hero: { ...prev.hero, imageUrl: "/images/hero-library.jpg" },
-                      }))
+                      setContent((prev) => {
+                        const current =
+                          prev.hero.images && prev.hero.images.length > 0
+                            ? prev.hero.images
+                            : [prev.hero.imageUrl || "/images/hero-library.jpg"];
+                        const next = [...current, "/images/hero-library.jpg"];
+                        return {
+                          ...prev,
+                          hero: { ...prev.hero, imageUrl: next[0], images: next },
+                        };
+                      })
                     }
                   >
-                    <RotateCcw className="h-4 w-4" />
-                    Default
+                    <Plus className="h-3.5 w-3.5" />
+                    Add URL Slide
                   </Button>
                 </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                {(content.hero.images && content.hero.images.length > 0
+                  ? content.hero.images
+                  : [content.hero.imageUrl || "/images/hero-library.jpg"]
+                ).map((slideUrl, idx, arr) => (
+                  <div
+                    key={idx}
+                    className="space-y-2.5 rounded-xl border border-[#e5e2da] bg-white p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
+                        Slide #{idx + 1}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setContent((prev) => {
+                              const next = [...arr];
+                              next[idx] = "/images/hero-library.jpg";
+                              return {
+                                ...prev,
+                                hero: {
+                                  ...prev.hero,
+                                  imageUrl: next[0],
+                                  images: next,
+                                },
+                              };
+                            })
+                          }
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Default
+                        </Button>
+                        {arr.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() =>
+                              setContent((prev) => {
+                                const next = arr.filter((_, i) => i !== idx);
+                                return {
+                                  ...prev,
+                                  hero: {
+                                    ...prev.hero,
+                                    imageUrl: next[0] || "/images/hero-library.jpg",
+                                    images: next,
+                                  },
+                                };
+                              })
+                            }
+                          >
+                            <Trash2 className="h-4 w-4 text-rose-600" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="aspect-[16/9] overflow-hidden rounded-lg border border-[#e5e2da] bg-slate-100">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={slideUrl || "/images/hero-library.jpg"}
+                        alt={`Hero slide ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+
+                    <div className="flex gap-2">
+                      <Input
+                        value={slideUrl}
+                        placeholder="/images/hero-library.jpg or https://..."
+                        onChange={(e) =>
+                          setContent((prev) => {
+                            const next = [...arr];
+                            next[idx] = e.target.value;
+                            return {
+                              ...prev,
+                              hero: {
+                                ...prev.hero,
+                                imageUrl: next[0] || "/images/hero-library.jpg",
+                                images: next,
+                              },
+                            };
+                          })
+                        }
+                      />
+                      <label className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#dedad0] bg-[#faf9f6] px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">
+                        <Upload className="h-3.5 w-3.5 text-teal-700" />
+                        Change
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            void handleImageUpload(file, 1280, (url) =>
+                              setContent((prev) => {
+                                const next = [...arr];
+                                next[idx] = url;
+                                return {
+                                  ...prev,
+                                  hero: {
+                                    ...prev.hero,
+                                    imageUrl: next[0],
+                                    images: next,
+                                  },
+                                };
+                              })
+                            );
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 

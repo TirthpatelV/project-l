@@ -173,6 +173,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     titleSuffix: "& Exam Success",
     description: LIBRARY_INFO.description,
     imageUrl: "/images/hero-library.jpg",
+    images: ["/images/hero-library.jpg"],
     imageCaption: "4 Dedicated Study Zones • Acoustic Quiet Hall",
     imageLocationLabel: "Soma Talav, Vadodara",
     highlights: [
@@ -239,6 +240,10 @@ export function mergeSiteContent(partial?: Partial<SiteContent> | null): SiteCon
     hero: {
       ...DEFAULT_SITE_CONTENT.hero,
       ...partial.hero,
+      images:
+        partial.hero?.images && partial.hero.images.length > 0
+          ? partial.hero.images.filter(Boolean)
+          : [partial.hero?.imageUrl || DEFAULT_SITE_CONTENT.hero.imageUrl],
       highlights:
         partial.hero?.highlights && partial.hero.highlights.length > 0
           ? partial.hero.highlights

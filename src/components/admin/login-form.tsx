@@ -1,14 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, KeyRound, Lock, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  KeyRound,
+  Lock,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import { LibraryLogo } from "@/components/library-logo";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+
+type AuthView = "login" | "forgot" | "change" | "recovery";
 
 export function AdminLoginForm({
   isSupabaseMode,
@@ -22,14 +39,41 @@ export function AdminLoginForm({
   nextPath: string;
 }) {
   const router = useRouter();
+  const [view, setView] = useState<AuthView>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
+  useEffect(() => {
+    if (!isSupabaseMode) return;
+    const supabase = createSupabaseBrowserClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setView("recovery");
+      }
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [isSupabaseMode]);
+
+  function switchView(nextView: AuthView) {
+    setView(nextView);
+    setError(null);
+    setNotice(null);
+  }
+
+  async function handleLoginSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/login", {
@@ -51,6 +95,131 @@ export function AdminLoginForm({
     }
   }
 
+  async function handleForgotSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+
+    if (!isSupabaseMode) {
+      setError(
+        "Password reset emails require Supabase Auth. In Local Preview Mode, update ADMIN_DEMO_PASSWORD in your environment variables."
+      );
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        email.trim(),
+        {
+          redirectTo: `${window.location.origin}/admin/login?mode=recovery`,
+        }
+      );
+      if (resetError) {
+        setError(resetError.message);
+        return;
+      }
+      setNotice(
+        "Password reset link sent! Check your email inbox and open the link to set a new password."
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to send reset link.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleChangePasswordSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+
+    if (!isSupabaseMode) {
+      setError(
+        "Changing password here requires Supabase Auth. In Local Preview Mode, update ADMIN_DEMO_PASSWORD in .env.local or Vercel."
+      );
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      setError("New password must be at least 6 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("New passwords do not match.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password: currentPassword,
+      });
+      if (signInError) {
+        setError("Current email or password is incorrect.");
+        return;
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (updateError) {
+        setError(updateError.message);
+        return;
+      }
+
+      await supabase.auth.signOut();
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPassword("");
+      setView("login");
+      setNotice("Password updated successfully! Please sign in with your new password.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update password.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleRecoverySubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+
+    if (newPassword.length < 6) {
+      setError("New password must be at least 6 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("New passwords do not match.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (updateError) {
+        setError(updateError.message);
+        return;
+      }
+      setNewPassword("");
+      setConfirmPassword("");
+      setView("login");
+      setNotice("Your password has been reset. You can now sign in.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reset password.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function fillDemoCredentials() {
     setEmail(demoEmail);
     setPassword(demoPassword);
@@ -58,37 +227,46 @@ export function AdminLoginForm({
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[#faf9f6] px-4 py-12">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#faf9f6] px-4 py-12">
       <div className="mb-8 flex flex-col items-center gap-4">
         <LibraryLogo subtitle="Admin Management Portal" />
       </div>
 
       <Card className="w-full max-w-md shadow-xl shadow-slate-900/5">
         <CardHeader className="space-y-2 border-b border-slate-100 pb-5">
-          <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 border border-teal-200">
+          <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
             <ShieldCheck className="h-3.5 w-3.5" />
             Admin-Only Access
           </div>
           <CardTitle className="font-serif text-2xl text-slate-900">
-            Sign in to Seat Dashboard
+            {view === "login" && "Sign in to Seat Dashboard"}
+            {view === "forgot" && "Reset Admin Password"}
+            {view === "change" && "Change Admin Password"}
+            {view === "recovery" && "Set New Password"}
           </CardTitle>
           <CardDescription>
-            Manage seats, memberships, reservations, and monthly fee payments.
+            {view === "login" &&
+              "Manage seats, memberships, reservations, and homepage content."}
+            {view === "forgot" &&
+              "Enter your admin email to receive a password reset link."}
+            {view === "change" &&
+              "Verify your current password to set a new admin password."}
+            {view === "recovery" && "Enter your new password below to finish resetting."}
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="pt-6 space-y-5">
-          {!isSupabaseMode && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-900 space-y-2">
+        <CardContent className="space-y-5 pt-6">
+          {!isSupabaseMode && view === "login" && (
+            <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-900">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold flex items-center gap-1.5">
+                <span className="flex items-center gap-1.5 font-bold">
                   <KeyRound className="h-3.5 w-3.5" />
                   Local Preview Mode Active
                 </span>
                 <button
                   type="button"
                   onClick={fillDemoCredentials}
-                  className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-600 cursor-pointer"
+                  className="cursor-pointer rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-600"
                 >
                   Use Demo Credentials
                 </button>
@@ -107,36 +285,197 @@ export function AdminLoginForm({
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Admin Email</Label>
-              <Input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@luminarylibrary.in"
-              />
+          {notice && (
+            <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{notice}</span>
             </div>
+          )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-              />
-            </div>
+          {view === "login" && (
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="email">Admin Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@madhuramlibrary.in"
+                />
+              </div>
 
-            <Button type="submit" className="w-full" size="lg" disabled={loading}>
-              <Lock className="h-4 w-4" />
-              {loading ? "Signing in..." : "Sign In to Admin Portal"}
-            </Button>
-          </form>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="password">Password</Label>
+                  <button
+                    type="button"
+                    onClick={() => switchView("forgot")}
+                    className="cursor-pointer text-xs font-semibold text-teal-700 hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                />
+              </div>
+
+              <Button type="submit" className="w-full" size="lg" disabled={loading}>
+                <Lock className="h-4 w-4" />
+                {loading ? "Signing in..." : "Sign In to Admin Portal"}
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => switchView("change")}
+              >
+                <RefreshCw className="h-4 w-4 text-teal-700" />
+                Change Password
+              </Button>
+            </form>
+          )}
+
+          {view === "forgot" && (
+            <form onSubmit={handleForgotSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="forgot-email">Admin Email</Label>
+                <Input
+                  id="forgot-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@madhuramlibrary.in"
+                />
+              </div>
+
+              <Button type="submit" className="w-full" size="lg" disabled={loading}>
+                <Mail className="h-4 w-4" />
+                {loading ? "Sending..." : "Send Reset Link"}
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => switchView("login")}
+              >
+                Back to Sign In
+              </Button>
+            </form>
+          )}
+
+          {view === "change" && (
+            <form onSubmit={handleChangePasswordSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="change-email">Admin Email</Label>
+                <Input
+                  id="change-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@madhuramlibrary.in"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="current-password">Current Password</Label>
+                <Input
+                  id="current-password"
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter current password"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="new-password">New Password</Label>
+                <Input
+                  id="new-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="confirm-password">Confirm New Password</Label>
+                <Input
+                  id="confirm-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter new password"
+                />
+              </div>
+
+              <Button type="submit" className="w-full" size="lg" disabled={loading}>
+                <RefreshCw className="h-4 w-4" />
+                {loading ? "Updating..." : "Update Password"}
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => switchView("login")}
+              >
+                Back to Sign In
+              </Button>
+            </form>
+          )}
+
+          {view === "recovery" && (
+            <form onSubmit={handleRecoverySubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="rec-new-password">New Password</Label>
+                <Input
+                  id="rec-new-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="rec-confirm-password">Confirm New Password</Label>
+                <Input
+                  id="rec-confirm-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter new password"
+                />
+              </div>
+
+              <Button type="submit" className="w-full" size="lg" disabled={loading}>
+                <Lock className="h-4 w-4" />
+                {loading ? "Saving..." : "Save New Password"}
+              </Button>
+            </form>
+          )}
 
           <div className="pt-2 text-center">
             <Link
