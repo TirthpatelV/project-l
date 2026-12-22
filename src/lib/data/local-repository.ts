@@ -747,6 +747,22 @@ export class LocalLibraryRepository implements LibraryRepository {
       .slice(0, limit);
   }
 
+  async deleteHistoryEntry(historyId: string): Promise<void> {
+    const db = await readDb();
+    const index = db.history.findIndex((h) => h.id === historyId);
+    if (index === -1) {
+      throw new BusinessRuleError("History entry not found.", 404);
+    }
+    db.history.splice(index, 1);
+    await writeDb(db);
+  }
+
+  async clearHistory(): Promise<void> {
+    const db = await readDb();
+    db.history = [];
+    await writeDb(db);
+  }
+
   async updateSeatMonthlyFee(
     seatId: string,
     monthlyFee: number,

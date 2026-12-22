@@ -55,6 +55,8 @@ export interface LibraryRepository {
   updatePaymentStatus(paymentId: string, status: PaymentStatus): Promise<Payment>;
   deletePayment(paymentId: string): Promise<void>;
   getSeatHistory(limit?: number): Promise<SeatHistoryEntry[]>;
+  deleteHistoryEntry(historyId: string): Promise<void>;
+  clearHistory(): Promise<void>;
   getPlans(): Promise<MembershipPlan[]>;
   updatePlans(plans: UpdatePlanInput[]): Promise<MembershipPlan[]>;
   getSiteContent(): Promise<SiteContent>;

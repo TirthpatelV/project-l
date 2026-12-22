@@ -11,3 +11,19 @@ export async function GET(request: NextRequest) {
     return { history };
   });
 }
+
+export async function DELETE(request: NextRequest) {
+  return withAdmin(async () => {
+    const body = (await request.json()) as { id?: string; clearAll?: boolean };
+    const repo = getLibraryRepository();
+    if (body.clearAll) {
+      await repo.clearHistory();
+      return { cleared: true };
+    }
+    if (!body.id) {
+      throw new Error("History entry id is required.");
+    }
+    await repo.deleteHistoryEntry(body.id);
+    return { deleted: true };
+  });
+}

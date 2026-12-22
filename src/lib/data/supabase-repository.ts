@@ -852,6 +852,28 @@ export class SupabaseLibraryRepository implements LibraryRepository {
     }));
   }
 
+  async deleteHistoryEntry(historyId: string): Promise<void> {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase
+      .from("seat_history")
+      .delete()
+      .eq("id", historyId);
+    if (error) {
+      throw new BusinessRuleError(error.message, 400);
+    }
+  }
+
+  async clearHistory(): Promise<void> {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase
+      .from("seat_history")
+      .delete()
+      .not("id", "is", null);
+    if (error) {
+      throw new BusinessRuleError(error.message, 400);
+    }
+  }
+
   async updateSeatMonthlyFee(
     seatId: string,
     monthlyFee: number,
