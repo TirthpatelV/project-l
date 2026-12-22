@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
 import { withAdmin } from "@/lib/api-helpers";
 import { getLibraryRepository } from "@/lib/data/repository";
@@ -16,6 +17,7 @@ export async function PUT(request: NextRequest) {
     const body = (await request.json()) as { content: SiteContent };
     const repo = getLibraryRepository();
     const content = await repo.updateSiteContent(body.content);
+    revalidatePath("/");
     return { content };
   });
 }

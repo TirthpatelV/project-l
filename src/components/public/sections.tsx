@@ -282,7 +282,7 @@ export function ContactAndFooterSection({
           </div>
 
           <div className="mt-6 flex flex-col items-center justify-between gap-1.5 border-t border-[#e5e2da] pt-5 text-center text-[11px] text-slate-500 sm:flex-row sm:text-xs">
-            <p>© {new Date().getFullYear()} {brand.name}. All rights reserved.</p>
+            <p>© 2026 {brand.name}. All rights reserved.</p>
             <p>Calm Reading Hall & Smart Seat Management</p>
           </div>
         </div>

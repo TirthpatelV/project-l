@@ -1,7 +1,6 @@
 import { format } from "date-fns";
 import {
   BusinessRuleError,
-  computeDashboardStats,
   generateSeatNumbers,
   validateSeatAssignmentInput,
   validateSeatRemoval,
@@ -143,8 +142,22 @@ export class SupabaseLibraryRepository implements LibraryRepository {
   }
 
   async getDashboardStats(): Promise<DashboardStats> {
-    const seats = await this.getSeatsWithDetails();
-    return computeDashboardStats(seats);
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.from("seats").select("status");
+    if (error) throw new BusinessRuleError(error.message, 500);
+    const totalSeats = (data || []).length;
+    const vacantSeats = (data || []).filter((s) => s.status === "vacant").length;
+    const occupiedSeats = (data || []).filter((s) => s.status === "occupied").length;
+    const reservedSeats = (data || []).filter((s) => s.status === "reserved").length;
+    const occupancyPercentage =
+      totalSeats > 0 ? Math.round((occupiedSeats / totalSeats) * 100) : 0;
+    return {
+      totalSeats,
+      vacantSeats,
+      occupiedSeats,
+      reservedSeats,
+      occupancyPercentage,
+    };
   }
 
   async getSeatsWithDetails(): Promise<SeatWithDetails[]> {

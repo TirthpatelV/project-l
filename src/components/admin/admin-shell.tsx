@@ -40,18 +40,37 @@ export function AdminShell({
 
   useEffect(() => {
     let active = true;
+    try {
+      const cached = sessionStorage.getItem("madhuram_admin_brand");
+      if (cached) {
+        const parsed = JSON.parse(cached) as SiteContent["brand"];
+        queueMicrotask(() => {
+          if (active) setBrand(parsed);
+        });
+      }
+    } catch {
+      // ignore storage errors
+    }
     fetch("/api/admin/site-content", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { content?: SiteContent } | null) => {
         if (active && data?.content?.brand) {
           setBrand(data.content.brand);
+          try {
+            sessionStorage.setItem(
+              "madhuram_admin_brand",
+              JSON.stringify(data.content.brand)
+            );
+          } catch {
+            // ignore storage errors
+          }
         }
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [pathname]);
+  }, []);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });

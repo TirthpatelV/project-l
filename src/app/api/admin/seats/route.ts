@@ -1,18 +1,19 @@
 import type { NextRequest } from "next/server";
 import { withAdmin } from "@/lib/api-helpers";
+import { computeDashboardStats } from "@/lib/business-rules";
 import { getLibraryRepository } from "@/lib/data/repository";
 import type { AddSeatInput, RowColorKey } from "@/lib/types";
 
 export async function GET() {
   return withAdmin(async () => {
     const repo = getLibraryRepository();
-    const [seats, stats, members, history, siteContent] = await Promise.all([
+    const [seats, members, history, siteContent] = await Promise.all([
       repo.getSeatsWithDetails(),
-      repo.getDashboardStats(),
       repo.getMembers(),
       repo.getSeatHistory(20),
       repo.getSiteContent(),
     ]);
+    const stats = computeDashboardStats(seats);
     return { seats, stats, members, history, rowColors: siteContent.rowColors || {} };
   });
 }
