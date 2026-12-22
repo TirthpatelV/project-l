@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { withAdmin } from "@/lib/api-helpers";
 import { getLibraryRepository } from "@/lib/data/repository";
-import type { AddSeatInput } from "@/lib/types";
+import type { AddSeatInput, RowColorKey } from "@/lib/types";
 
 export async function GET() {
   return withAdmin(async () => {
@@ -45,5 +45,33 @@ export async function DELETE(request: NextRequest) {
     const removedCount = await repo.removeSeats(body.seatIds || [], adminEmail);
     const stats = await repo.getDashboardStats();
     return { removedCount, stats };
+  });
+}
+
+export async function PATCH(request: NextRequest) {
+  return withAdmin(async (adminEmail) => {
+    const body = (await request.json()) as {
+      rowLabel?: string;
+      zone?: string;
+      rowColor?: RowColorKey;
+    };
+    const repo = getLibraryRepository();
+    const normalizedRow = (body.rowLabel || "").trim().toUpperCase();
+    const updatedCount = await repo.updateRowZone(
+      normalizedRow,
+      body.zone || "",
+      adminEmail
+    );
+    if (body.rowColor && normalizedRow) {
+      const siteContent = await repo.getSiteContent();
+      await repo.updateSiteContent({
+        ...siteContent,
+        rowColors: {
+          ...(siteContent.rowColors || {}),
+          [normalizedRow]: body.rowColor,
+        },
+      });
+    }
+    return { updatedCount };
   });
 }

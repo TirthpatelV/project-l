@@ -561,6 +561,54 @@ export class LocalLibraryRepository implements LibraryRepository {
     return targetSeats.length;
   }
 
+  async updateRowZone(
+    rowLabel: string,
+    zone: string,
+    adminEmail: string
+  ): Promise<number> {
+    const normalizedRow = rowLabel.trim().toUpperCase();
+    const trimmedZone = zone.trim();
+    if (!normalizedRow) {
+      throw new BusinessRuleError("Row label is required.");
+    }
+    if (!trimmedZone) {
+      throw new BusinessRuleError("Zone / Section name cannot be empty.");
+    }
+
+    const db = await readDb();
+    const now = new Date().toISOString();
+    let updatedCount = 0;
+
+    db.seats = db.seats.map((seat) => {
+      if (seat.rowLabel.toUpperCase() === normalizedRow) {
+        updatedCount += 1;
+        return { ...seat, zone: trimmedZone, updatedAt: now };
+      }
+      return seat;
+    });
+
+    if (updatedCount === 0) {
+      throw new BusinessRuleError(`No seats found in Row ${normalizedRow}.`, 404);
+    }
+
+    db.history.unshift({
+      id: `hist-${crypto.randomUUID().slice(0, 8)}`,
+      seatId: null,
+      seatNumber: `Row ${normalizedRow}`,
+      memberId: null,
+      memberName: null,
+      action: "seat_added",
+      previousStatus: null,
+      newStatus: null,
+      details: `Updated Row ${normalizedRow} (${updatedCount} seats) zone to "${trimmedZone}"`,
+      performedBy: adminEmail,
+      createdAt: now,
+    });
+
+    await writeDb(db);
+    return updatedCount;
+  }
+
   async getMembers(): Promise<MemberWithSeat[]> {
     const db = await readDb();
     return [...db.members]

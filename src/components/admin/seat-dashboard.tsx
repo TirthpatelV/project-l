@@ -5,6 +5,7 @@ import {
   Armchair,
   BookmarkCheck,
   CheckCircle2,
+  Pencil,
   PlugZap,
   Plus,
   RefreshCw,
@@ -17,6 +18,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   AddSeatModal,
+  EditZoneModal,
   OccupiedSeatModal,
   RemoveSeatModal,
   ReservedSeatModal,
@@ -63,6 +65,8 @@ export function SeatDashboard({
   const [selectedSeat, setSelectedSeat] = useState<SeatWithDetails | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [removeModalOpen, setRemoveModalOpen] = useState(false);
+  const [editZoneRow, setEditZoneRow] = useState<string | null>(null);
+  const [editZoneOpen, setEditZoneOpen] = useState(false);
 
   const refreshAll = useCallback(async () => {
     setRefreshing(true);
@@ -146,6 +150,16 @@ export function SeatDashboard({
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             Sync
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setEditZoneRow(null);
+              setEditZoneOpen(true);
+            }}
+          >
+            <Pencil className="h-4 w-4 text-teal-700" />
+            Edit Zone
           </Button>
           <Button
             variant="outline"
@@ -367,16 +381,29 @@ export function SeatDashboard({
                             {group.zone}
                           </span>
                         </div>
-                        <span
-                          className={cn(
-                            "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                            theme.pill
-                          )}
-                        >
-                          {group.seats.filter((s) => s.status === "vacant").length} vacant
-                          {" / "}
-                          {group.seats.length}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditZoneRow(rowLabel);
+                              setEditZoneOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-teal-600 hover:text-teal-700 cursor-pointer"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit Zone
+                          </button>
+                          <span
+                            className={cn(
+                              "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                              theme.pill
+                            )}
+                          >
+                            {group.seats.filter((s) => s.status === "vacant").length} vacant
+                            {" / "}
+                            {group.seats.length}
+                          </span>
+                        </div>
                       </div>
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8">
@@ -517,6 +544,18 @@ export function SeatDashboard({
         onClose={() => setRemoveModalOpen(false)}
         onSuccess={refreshAll}
       />
+
+      {editZoneOpen && (
+        <EditZoneModal
+          key={editZoneRow || "default"}
+          open={editZoneOpen}
+          seats={seats}
+          rowColors={rowColors}
+          initialRow={editZoneRow}
+          onClose={() => setEditZoneOpen(false)}
+          onSuccess={refreshAll}
+        />
+      )}
     </div>
   );
 }

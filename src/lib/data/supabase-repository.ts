@@ -583,6 +583,48 @@ export class SupabaseLibraryRepository implements LibraryRepository {
     return targetSeats.length;
   }
 
+  async updateRowZone(
+    rowLabel: string,
+    zone: string,
+    adminEmail: string
+  ): Promise<number> {
+    const normalizedRow = rowLabel.trim().toUpperCase();
+    const trimmedZone = zone.trim();
+    if (!normalizedRow) {
+      throw new BusinessRuleError("Row label is required.");
+    }
+    if (!trimmedZone) {
+      throw new BusinessRuleError("Zone / Section name cannot be empty.");
+    }
+
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("seats")
+      .update({ zone: trimmedZone, updated_at: new Date().toISOString() })
+      .eq("row_label", normalizedRow)
+      .select("id");
+
+    if (error) {
+      throw new BusinessRuleError(error.message, 400);
+    }
+    const updatedCount = data?.length || 0;
+    if (updatedCount === 0) {
+      throw new BusinessRuleError(`No seats found in Row ${normalizedRow}.`, 404);
+    }
+
+    await supabase.from("seat_history").insert({
+      seat_id: null,
+      seat_number: `Row ${normalizedRow}`,
+      action: "seat_added",
+      previous_status: null,
+      new_status: null,
+      details: `Updated Row ${normalizedRow} (${updatedCount} seats) zone to "${trimmedZone}"`,
+      performed_by: adminEmail,
+    });
+
+    return updatedCount;
+  }
+
   async getMembers(): Promise<MemberWithSeat[]> {
     const supabase = await createSupabaseServerClient();
     const [{ data: memberRows }, { data: activeRows }] = await Promise.all([

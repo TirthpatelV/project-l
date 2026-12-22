@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   CreditCard,
   MessageCircle,
+  Pencil,
   Phone,
   Plus,
   Trash2,
@@ -1349,6 +1350,196 @@ export function RemoveSeatModal({
             </DialogFooter>
           </form>
         )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function EditZoneModal({
+  open,
+  seats,
+  rowColors,
+  initialRow,
+  onClose,
+  onSuccess,
+}: {
+  open: boolean;
+  seats: SeatWithDetails[];
+  rowColors: Record<string, RowColorKey>;
+  initialRow?: string | null;
+  onClose: () => void;
+  onSuccess: () => Promise<void>;
+}) {
+  const rowList = Array.from(
+    seats.reduce((map, s) => {
+      const r = s.rowLabel.toUpperCase();
+      if (!map.has(r)) map.set(r, s.zone);
+      return map;
+    }, new Map<string, string>())
+  )
+    .map(([row, zoneName]) => ({ row, zoneName }))
+    .sort((a, b) => a.row.localeCompare(b.row));
+
+  const [selectedRow, setSelectedRow] = useState(
+    () => initialRow || rowList[0]?.row || "A"
+  );
+  const [zone, setZone] = useState(() => {
+    const target = initialRow || rowList[0]?.row || "A";
+    return rowList.find((r) => r.row === target)?.zoneName || "General Section";
+  });
+  const [rowColor, setRowColor] = useState<RowColorKey>(() => {
+    const target = initialRow || rowList[0]?.row || "A";
+    return rowColors[target] || "green";
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function handleRowChange(nextRow: string) {
+    setSelectedRow(nextRow);
+    const found = rowList.find((r) => r.row === nextRow);
+    if (found) setZone(found.zoneName);
+    setRowColor(rowColors[nextRow] || "green");
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedRow) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/seats", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rowLabel: selectedRow,
+          zone,
+          rowColor,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Unable to update zone.");
+        return;
+      }
+      await onSuccess();
+      onClose();
+    } catch {
+      setError("Network error while updating zone.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="h-5 w-5 text-teal-700" />
+            Edit Library Zone & Row Color
+          </DialogTitle>
+          <DialogDescription>
+            Update the section/zone name and color for all seats in a row.
+          </DialogDescription>
+        </DialogHeader>
+
+        {error && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>Select Row</Label>
+            <Select value={selectedRow} onValueChange={handleRowChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose a row" />
+              </SelectTrigger>
+              <SelectContent>
+                {rowList.map((item) => (
+                  <SelectItem key={item.row} value={item.row}>
+                    Row {item.row} — {item.zoneName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Quick Section Preset</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setZone("General Section");
+                  setRowColor("green");
+                }}
+                className="flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-900 transition hover:border-emerald-500 cursor-pointer"
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+                General Section
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setZone("Premium Section");
+                  setRowColor("amber");
+                }}
+                className="flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-semibold text-amber-900 transition hover:border-amber-500 cursor-pointer"
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                Premium Section
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="editZoneName">Zone / Section Name</Label>
+            <Input
+              id="editZoneName"
+              required
+              value={zone}
+              onChange={(e) => setZone(e.target.value)}
+              placeholder="e.g. General Section or Premium Cabin"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Row & Seat Color (Row {selectedRow})</Label>
+            <div className="grid grid-cols-5 gap-1.5">
+              {ROW_COLOR_KEYS.map((key) => {
+                const theme = ROW_COLOR_THEMES[key];
+                const selected = rowColor === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setRowColor(key)}
+                    className={`flex items-center gap-1.5 rounded-xl border px-2 py-2 text-[11px] font-semibold transition cursor-pointer ${
+                      selected
+                        ? "border-slate-900 bg-slate-900 text-white shadow-2xs"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                    }`}
+                  >
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${theme.swatch}`} />
+                    <span className="truncate">{theme.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting || !selectedRow}>
+              <CheckCircle2 className="h-4 w-4" />
+              {submitting ? "Saving..." : "Save Zone Changes"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
