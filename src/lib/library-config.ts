@@ -12,6 +12,24 @@ export const ROW_COLOR_THEMES: Record<
     pill: string;
   }
 > = {
+  green: {
+    label: "Green",
+    swatch: "bg-emerald-600",
+    container: "border-emerald-300/80 bg-emerald-50/30",
+    headerBorder: "border-emerald-200/70",
+    badge: "bg-emerald-600 text-white",
+    zone: "text-emerald-950",
+    pill: "bg-emerald-100/90 text-emerald-800",
+  },
+  red: {
+    label: "Red",
+    swatch: "bg-rose-600",
+    container: "border-rose-300/80 bg-rose-50/30",
+    headerBorder: "border-rose-200/70",
+    badge: "bg-rose-600 text-white",
+    zone: "text-rose-950",
+    pill: "bg-rose-100/90 text-rose-800",
+  },
   teal: {
     label: "Teal",
     swatch: "bg-teal-700",
@@ -38,6 +56,15 @@ export const ROW_COLOR_THEMES: Record<
     badge: "bg-violet-600 text-white",
     zone: "text-violet-950",
     pill: "bg-violet-100/80 text-violet-800",
+  },
+  amber: {
+    label: "Gold / Amber",
+    swatch: "bg-amber-500",
+    container: "border-amber-300/80 bg-amber-50/35",
+    headerBorder: "border-amber-200/70",
+    badge: "bg-amber-500 text-white",
+    zone: "text-amber-950",
+    pill: "bg-amber-100/90 text-amber-900",
   },
   sky: {
     label: "Sky Blue",
@@ -74,15 +101,6 @@ export const ROW_COLOR_THEMES: Record<
     badge: "bg-slate-700 text-white",
     zone: "text-slate-900",
     pill: "bg-slate-200/80 text-slate-800",
-  },
-  lime: {
-    label: "Lime",
-    swatch: "bg-lime-700",
-    container: "border-lime-200/80 bg-lime-50/30",
-    headerBorder: "border-lime-200/60",
-    badge: "bg-lime-700 text-white",
-    zone: "text-lime-950",
-    pill: "bg-lime-100/80 text-lime-800",
   },
 };
 

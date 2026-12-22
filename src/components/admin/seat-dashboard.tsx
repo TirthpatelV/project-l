@@ -391,7 +391,7 @@ export function SeatDashboard({
                             type="button"
                             onClick={() => setSelectedSeat(seat)}
                             className={cn(
-                              "group relative flex flex-col items-start justify-between rounded-2xl border-2 p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-teal-600 cursor-pointer min-h-[92px]",
+                              "group relative flex flex-col items-start justify-between overflow-hidden rounded-2xl border-2 p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-teal-600 cursor-pointer min-h-[92px]",
                               isVacant &&
                                 "border-emerald-400 bg-emerald-50/90 text-emerald-950 hover:border-emerald-500 hover:bg-emerald-100/80",
                               isOccupied &&
@@ -400,6 +400,12 @@ export function SeatDashboard({
                                 "border-amber-400 bg-amber-50/95 text-amber-950 hover:border-amber-500 hover:bg-amber-100/90"
                             )}
                           >
+                            <span
+                              className={cn(
+                                "absolute inset-x-0 top-0 h-1.5",
+                                theme.swatch
+                              )}
+                            />
                             <div className="flex w-full items-center justify-between">
                               <span className="font-mono text-base font-extrabold">
                                 {seat.seatNumber}

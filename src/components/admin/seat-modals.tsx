@@ -850,8 +850,9 @@ export function AddSeatModal({
   const [seatNumber, setSeatNumber] = useState("");
   const [count, setCount] = useState("1");
   const [rowLabel, setRowLabel] = useState("E");
-  const [rowColor, setRowColor] = useState<RowColorKey>("teal");
-  const [zone, setZone] = useState("Extended Study Zone");
+  const [sectionType, setSectionType] = useState<"general" | "premium">("general");
+  const [rowColor, setRowColor] = useState<RowColorKey>("green");
+  const [zone, setZone] = useState("General Section");
   const [hasPowerOutlet, setHasPowerOutlet] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -975,19 +976,60 @@ export function AddSeatModal({
           )}
 
           <div className="space-y-1.5">
+            <Label>Section Category</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSectionType("general");
+                  setZone("General Section");
+                  setRowColor("green");
+                }}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                  sectionType === "general"
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-600"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                }`}
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+                General Section
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSectionType("premium");
+                  setZone("Premium Section");
+                  setRowColor("amber");
+                }}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                  sectionType === "premium"
+                    ? "border-amber-500 bg-amber-50 text-amber-900 ring-1 ring-amber-500"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                }`}
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                Premium Section
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
             <Label htmlFor="zone">Zone / Section Name</Label>
             <Input
               id="zone"
               required
               value={zone}
               onChange={(e) => setZone(e.target.value)}
-              placeholder="e.g. Window Quiet Row"
+              placeholder="e.g. General Section or Premium Cabin"
             />
           </div>
 
           <div className="space-y-2">
-            <Label>Row Color (Row {rowLabel || "A"})</Label>
-            <div className="grid grid-cols-4 gap-2">
+            <Label>
+              Seat & Row Color (Row {rowLabel || "A"} —{" "}
+              {sectionType === "premium" ? "Premium" : "General"})
+            </Label>
+            <div className="grid grid-cols-5 gap-1.5">
               {ROW_COLOR_KEYS.map((key) => {
                 const theme = ROW_COLOR_THEMES[key];
                 const selected = rowColor === key;
@@ -996,13 +1038,13 @@ export function AddSeatModal({
                     key={key}
                     type="button"
                     onClick={() => setRowColor(key)}
-                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                    className={`flex items-center gap-1.5 rounded-xl border px-2 py-2 text-[11px] font-semibold transition cursor-pointer ${
                       selected
                         ? "border-slate-900 bg-slate-900 text-white shadow-2xs"
                         : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                     }`}
                   >
-                    <span className={`h-3 w-3 shrink-0 rounded-full ${theme.swatch}`} />
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${theme.swatch}`} />
                     <span className="truncate">{theme.label}</span>
                   </button>
                 );

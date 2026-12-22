@@ -134,14 +134,16 @@ export interface AssignSeatInput {
 }
 
 export type RowColorKey =
+  | "green"
+  | "red"
   | "teal"
   | "indigo"
   | "violet"
+  | "amber"
   | "sky"
   | "orange"
   | "fuchsia"
-  | "slate"
-  | "lime";
+  | "slate";
 
 export interface AddSeatInput {
   seatNumber: string;
