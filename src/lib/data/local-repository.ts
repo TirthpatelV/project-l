@@ -730,6 +730,16 @@ export class LocalLibraryRepository implements LibraryRepository {
     return payment;
   }
 
+  async deletePayment(paymentId: string): Promise<void> {
+    const db = await readDb();
+    const index = db.payments.findIndex((p) => p.id === paymentId);
+    if (index === -1) {
+      throw new BusinessRuleError("Payment record not found.", 404);
+    }
+    db.payments.splice(index, 1);
+    await writeDb(db);
+  }
+
   async getSeatHistory(limit = 100): Promise<SeatHistoryEntry[]> {
     const db = await readDb();
     return [...db.history]

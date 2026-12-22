@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { CheckCircle2, Clock, CreditCard, Plus, AlertCircle } from "lucide-react";
+import { CheckCircle2, Clock, CreditCard, Plus, AlertCircle, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -43,6 +43,7 @@ export function PaymentsManager({
   const [method, setMethod] = useState<PaymentMethod>("upi");
   const [status, setStatus] = useState<PaymentStatus>("paid");
   const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const summary = useMemo(() => {
     const paid = payments
@@ -78,6 +79,20 @@ export function PaymentsManager({
     });
     if (res.ok) {
       await refreshPayments();
+    }
+  }
+
+  async function handleDeletePayment(paymentId: string) {
+    setDeletingId(paymentId);
+    try {
+      const res = await fetch(`/api/admin/payments/${paymentId}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        await refreshPayments();
+      }
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -238,19 +253,31 @@ export function PaymentsManager({
                     </Badge>
                   </td>
                   <td className="px-5 py-4 text-right">
-                    {payment.status !== "paid" ? (
+                    <div className="inline-flex items-center justify-end gap-2">
+                      {payment.status !== "paid" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void handleMarkPaid(payment.id)}
+                        >
+                          Mark Paid
+                        </Button>
+                      ) : (
+                        <span className="font-mono text-xs text-slate-400">
+                          {payment.referenceNo || "Settled"}
+                        </span>
+                      )}
                       <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void handleMarkPaid(payment.id)}
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Delete payment entry"
+                        disabled={deletingId === payment.id}
+                        onClick={() => void handleDeletePayment(payment.id)}
+                        className="h-8 w-8 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                       >
-                        Mark Paid
+                        <Trash2 className="h-4 w-4" />
                       </Button>
-                    ) : (
-                      <span className="font-mono text-xs text-slate-400">
-                        {payment.referenceNo || "Settled"}
-                      </span>
-                    )}
+                    </div>
                   </td>
                 </tr>
               ))}

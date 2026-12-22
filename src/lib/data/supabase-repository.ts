@@ -803,6 +803,18 @@ export class SupabaseLibraryRepository implements LibraryRepository {
     };
   }
 
+  async deletePayment(paymentId: string): Promise<void> {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase
+      .from("payments")
+      .delete()
+      .eq("id", paymentId);
+
+    if (error) {
+      throw new BusinessRuleError(error.message, 400);
+    }
+  }
+
   async getSeatHistory(limit = 100): Promise<SeatHistoryEntry[]> {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase

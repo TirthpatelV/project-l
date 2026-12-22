@@ -15,3 +15,15 @@ export async function PATCH(
     return { payment };
   });
 }
+
+export async function DELETE(
+  _request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  return withAdmin(async () => {
+    const { id } = await context.params;
+    const repo = getLibraryRepository();
+    await repo.deletePayment(id);
+    return { deleted: true };
+  });
+}
