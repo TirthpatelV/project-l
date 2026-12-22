@@ -145,13 +145,24 @@ export const LIBRARY_INFO = {
   ],
 };
 
+export function formatWhatsAppNumber(rawPhone: string): string {
+  let digits = rawPhone.replace(/[^\d]/g, "");
+  if (digits.length === 11 && digits.startsWith("0")) {
+    digits = digits.slice(1);
+  }
+  if (digits.length === 10) {
+    digits = `91${digits}`;
+  }
+  return digits;
+}
+
 export function getWhatsAppEnquiryUrl(
   customMessage?: string,
   whatsappNumber?: string,
   libraryName?: string
 ): string {
   const name = libraryName || LIBRARY_INFO.name;
-  const num = (whatsappNumber || LIBRARY_INFO.whatsappNumber).replace(/[^\d]/g, "");
+  const num = formatWhatsAppNumber(whatsappNumber || LIBRARY_INFO.whatsappNumber);
   const message =
     customMessage ||
     `Hello ${name}, I would like to enquire about seat availability and monthly membership plans.`;
