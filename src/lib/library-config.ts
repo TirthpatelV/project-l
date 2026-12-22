@@ -1,4 +1,92 @@
-import type { SiteContent } from "./types";
+import type { RowColorKey, SiteContent } from "./types";
+
+export const ROW_COLOR_THEMES: Record<
+  RowColorKey,
+  {
+    label: string;
+    swatch: string;
+    container: string;
+    headerBorder: string;
+    badge: string;
+    zone: string;
+    pill: string;
+  }
+> = {
+  teal: {
+    label: "Teal",
+    swatch: "bg-teal-700",
+    container: "border-teal-200/80 bg-teal-50/25",
+    headerBorder: "border-teal-200/60",
+    badge: "bg-teal-700 text-white",
+    zone: "text-teal-950",
+    pill: "bg-teal-100/80 text-teal-800",
+  },
+  indigo: {
+    label: "Indigo",
+    swatch: "bg-indigo-600",
+    container: "border-indigo-200/80 bg-indigo-50/25",
+    headerBorder: "border-indigo-200/60",
+    badge: "bg-indigo-600 text-white",
+    zone: "text-indigo-950",
+    pill: "bg-indigo-100/80 text-indigo-800",
+  },
+  violet: {
+    label: "Violet",
+    swatch: "bg-violet-600",
+    container: "border-violet-200/80 bg-violet-50/25",
+    headerBorder: "border-violet-200/60",
+    badge: "bg-violet-600 text-white",
+    zone: "text-violet-950",
+    pill: "bg-violet-100/80 text-violet-800",
+  },
+  sky: {
+    label: "Sky Blue",
+    swatch: "bg-sky-600",
+    container: "border-sky-200/80 bg-sky-50/25",
+    headerBorder: "border-sky-200/60",
+    badge: "bg-sky-600 text-white",
+    zone: "text-sky-950",
+    pill: "bg-sky-100/80 text-sky-800",
+  },
+  orange: {
+    label: "Orange",
+    swatch: "bg-orange-600",
+    container: "border-orange-200/80 bg-orange-50/25",
+    headerBorder: "border-orange-200/60",
+    badge: "bg-orange-600 text-white",
+    zone: "text-orange-950",
+    pill: "bg-orange-100/80 text-orange-800",
+  },
+  fuchsia: {
+    label: "Fuchsia",
+    swatch: "bg-fuchsia-600",
+    container: "border-fuchsia-200/80 bg-fuchsia-50/25",
+    headerBorder: "border-fuchsia-200/60",
+    badge: "bg-fuchsia-600 text-white",
+    zone: "text-fuchsia-950",
+    pill: "bg-fuchsia-100/80 text-fuchsia-800",
+  },
+  slate: {
+    label: "Slate",
+    swatch: "bg-slate-700",
+    container: "border-slate-200 bg-slate-50/60",
+    headerBorder: "border-slate-200/80",
+    badge: "bg-slate-700 text-white",
+    zone: "text-slate-900",
+    pill: "bg-slate-200/80 text-slate-800",
+  },
+  lime: {
+    label: "Lime",
+    swatch: "bg-lime-700",
+    container: "border-lime-200/80 bg-lime-50/30",
+    headerBorder: "border-lime-200/60",
+    badge: "bg-lime-700 text-white",
+    zone: "text-lime-950",
+    pill: "bg-lime-100/80 text-lime-800",
+  },
+};
+
+export const ROW_COLOR_KEYS = Object.keys(ROW_COLOR_THEMES) as RowColorKey[];
 
 export interface MembershipPlan {
   id: string;
@@ -281,5 +369,6 @@ export function mergeSiteContent(partial?: Partial<SiteContent> | null): SiteCon
           ? partial.contact.socials
           : DEFAULT_SITE_CONTENT.contact.socials.map((s) => ({ ...s })),
     },
+    rowColors: partial.rowColors ? { ...partial.rowColors } : {},
   };
 }

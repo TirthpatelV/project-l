@@ -133,6 +133,16 @@ export interface AssignSeatInput {
   paymentMethod?: PaymentMethod;
 }
 
+export type RowColorKey =
+  | "teal"
+  | "indigo"
+  | "violet"
+  | "sky"
+  | "orange"
+  | "fuchsia"
+  | "slate"
+  | "lime";
+
 export interface AddSeatInput {
   seatNumber: string;
   rowLabel: string;
@@ -140,6 +150,7 @@ export interface AddSeatInput {
   hasPowerOutlet?: boolean;
   notes?: string;
   count?: number;
+  rowColor?: RowColorKey;
 }
 
 export interface CreateMemberInput {
@@ -265,6 +276,7 @@ export interface SiteContent {
     footerTagline: string;
     socials: SocialLinkItem[];
   };
+  rowColors?: Record<string, RowColorKey>;
 }
 
 export interface RecordPaymentInput {

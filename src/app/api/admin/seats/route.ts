@@ -6,13 +6,14 @@ import type { AddSeatInput } from "@/lib/types";
 export async function GET() {
   return withAdmin(async () => {
     const repo = getLibraryRepository();
-    const [seats, stats, members, history] = await Promise.all([
+    const [seats, stats, members, history, siteContent] = await Promise.all([
       repo.getSeatsWithDetails(),
       repo.getDashboardStats(),
       repo.getMembers(),
       repo.getSeatHistory(20),
+      repo.getSiteContent(),
     ]);
-    return { seats, stats, members, history };
+    return { seats, stats, members, history, rowColors: siteContent.rowColors || {} };
   });
 }
 
@@ -21,6 +22,17 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as AddSeatInput;
     const repo = getLibraryRepository();
     const seats = await repo.addSeats(body, adminEmail);
+    if (body.rowColor && body.rowLabel?.trim()) {
+      const siteContent = await repo.getSiteContent();
+      const normalizedRow = body.rowLabel.trim().toUpperCase();
+      await repo.updateSiteContent({
+        ...siteContent,
+        rowColors: {
+          ...(siteContent.rowColors || {}),
+          [normalizedRow]: body.rowColor,
+        },
+      });
+    }
     const stats = await repo.getDashboardStats();
     return { seat: seats[0], seats, stats };
   });

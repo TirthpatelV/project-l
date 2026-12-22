@@ -22,9 +22,11 @@ import {
   ReservedSeatModal,
   VacantSeatModal,
 } from "@/components/admin/seat-modals";
+import { ROW_COLOR_KEYS, ROW_COLOR_THEMES } from "@/lib/library-config";
 import type {
   DashboardStats,
   MemberWithSeat,
+  RowColorKey,
   SeatHistoryEntry,
   SeatStatus,
   SeatWithDetails,
@@ -39,16 +41,20 @@ export function SeatDashboard({
   initialStats,
   initialMembers,
   initialHistory,
+  initialRowColors = {},
 }: {
   initialSeats: SeatWithDetails[];
   initialStats: DashboardStats;
   initialMembers: MemberWithSeat[];
   initialHistory: SeatHistoryEntry[];
+  initialRowColors?: Record<string, RowColorKey>;
 }) {
   const [seats, setSeats] = useState<SeatWithDetails[]>(initialSeats);
   const [stats, setStats] = useState<DashboardStats>(initialStats);
   const [members, setMembers] = useState<MemberWithSeat[]>(initialMembers);
   const [history, setHistory] = useState<SeatHistoryEntry[]>(initialHistory);
+  const [rowColors, setRowColors] =
+    useState<Record<string, RowColorKey>>(initialRowColors);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<FilterOption>("all");
@@ -68,11 +74,13 @@ export function SeatDashboard({
           stats: DashboardStats;
           members: MemberWithSeat[];
           history: SeatHistoryEntry[];
+          rowColors?: Record<string, RowColorKey>;
         };
         setSeats(json.seats);
         setStats(json.stats);
         setMembers(json.members);
         setHistory(json.history);
+        if (json.rowColors) setRowColors(json.rowColors);
       }
     } finally {
       setRefreshing(false);
@@ -102,7 +110,7 @@ export function SeatDashboard({
     });
   }, [seats, statusFilter, searchQuery]);
 
-  // Group filtered seats by rowLabel preserving order
+// Group filtered seats by rowLabel preserving order
   const seatsByRow = useMemo(() => {
     const map = new Map<string, { zone: string; seats: SeatWithDetails[] }>();
     for (const seat of filteredSeats) {
@@ -326,23 +334,50 @@ export function SeatDashboard({
                 No seats match your current search or filter.
               </div>
             ) : (
-              <div className="space-y-7">
-                {seatsByRow.map(([rowLabel, group]) => (
-                  <div key={rowLabel} className="space-y-3">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 font-mono text-xs font-bold text-white">
-                          {rowLabel}
-                        </span>
-                        <span className="text-sm font-bold text-slate-800">
-                          {group.zone}
+              <div className="space-y-5">
+                {seatsByRow.map(([rowLabel, group], rowIdx) => {
+                  const colorKey =
+                    rowColors[rowLabel.toUpperCase()] ||
+                    ROW_COLOR_KEYS[rowIdx % ROW_COLOR_KEYS.length];
+                  const theme = ROW_COLOR_THEMES[colorKey] || ROW_COLOR_THEMES.teal;
+                  return (
+                    <div
+                      key={rowLabel}
+                      className={cn(
+                        "space-y-3.5 rounded-2xl border p-3.5 sm:p-4",
+                        theme.container
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "flex items-center justify-between border-b pb-2.5",
+                          theme.headerBorder
+                        )}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={cn(
+                              "flex h-7 w-7 items-center justify-center rounded-lg font-mono text-xs font-bold shadow-2xs",
+                              theme.badge
+                            )}
+                          >
+                            {rowLabel}
+                          </span>
+                          <span className={cn("text-sm font-bold", theme.zone)}>
+                            {group.zone}
+                          </span>
+                        </div>
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                            theme.pill
+                          )}
+                        >
+                          {group.seats.filter((s) => s.status === "vacant").length} vacant
+                          {" / "}
+                          {group.seats.length}
                         </span>
                       </div>
-                      <span className="text-xs text-slate-500">
-                        {group.seats.filter((s) => s.status === "vacant").length} vacant of{" "}
-                        {group.seats.length}
-                      </span>
-                    </div>
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-8">
                       {group.seats.map((seat) => {
@@ -407,7 +442,8 @@ export function SeatDashboard({
                       })}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </Card>

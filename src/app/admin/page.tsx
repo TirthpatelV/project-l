@@ -14,11 +14,12 @@ async function AdminSeatsLoader() {
   }
 
   const repo = getLibraryRepository();
-  const [seats, stats, members, history] = await Promise.all([
+  const [seats, stats, members, history, siteContent] = await Promise.all([
     repo.getSeatsWithDetails(),
     repo.getDashboardStats(),
     repo.getMembers(),
     repo.getSeatHistory(20),
+    repo.getSiteContent(),
   ]);
 
   return (
@@ -28,6 +29,7 @@ async function AdminSeatsLoader() {
         initialStats={stats}
         initialMembers={members}
         initialHistory={history}
+        initialRowColors={siteContent.rowColors || {}}
       />
     </AdminShell>
   );

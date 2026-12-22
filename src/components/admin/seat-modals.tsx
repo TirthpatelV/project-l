@@ -35,8 +35,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { generateSeatNumbers } from "@/lib/business-rules";
-import { MEMBERSHIP_PLANS, getWhatsAppEnquiryUrl } from "@/lib/library-config";
-import type { MemberWithSeat, PaymentStatus, SeatWithDetails } from "@/lib/types";
+import {
+  MEMBERSHIP_PLANS,
+  ROW_COLOR_KEYS,
+  ROW_COLOR_THEMES,
+  getWhatsAppEnquiryUrl,
+} from "@/lib/library-config";
+import type { MemberWithSeat, PaymentStatus, RowColorKey, SeatWithDetails } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
 
 interface VacantModalProps {
@@ -845,6 +850,7 @@ export function AddSeatModal({
   const [seatNumber, setSeatNumber] = useState("");
   const [count, setCount] = useState("1");
   const [rowLabel, setRowLabel] = useState("E");
+  const [rowColor, setRowColor] = useState<RowColorKey>("teal");
   const [zone, setZone] = useState("Extended Study Zone");
   const [hasPowerOutlet, setHasPowerOutlet] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -867,6 +873,7 @@ export function AddSeatModal({
           seatNumber,
           count: seatCount,
           rowLabel,
+          rowColor,
           zone,
           hasPowerOutlet,
         }),
@@ -976,6 +983,31 @@ export function AddSeatModal({
               onChange={(e) => setZone(e.target.value)}
               placeholder="e.g. Window Quiet Row"
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Row Color (Row {rowLabel || "A"})</Label>
+            <div className="grid grid-cols-4 gap-2">
+              {ROW_COLOR_KEYS.map((key) => {
+                const theme = ROW_COLOR_THEMES[key];
+                const selected = rowColor === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setRowColor(key)}
+                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                      selected
+                        ? "border-slate-900 bg-slate-900 text-white shadow-2xs"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                    }`}
+                  >
+                    <span className={`h-3 w-3 shrink-0 rounded-full ${theme.swatch}`} />
+                    <span className="truncate">{theme.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
