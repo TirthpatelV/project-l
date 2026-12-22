@@ -39,6 +39,7 @@ export interface LibraryRepository {
     adminEmail: string
   ): Promise<SeatWithDetails>;
   addSeat(input: AddSeatInput, adminEmail: string): Promise<Seat>;
+  addSeats(input: AddSeatInput, adminEmail: string): Promise<Seat[]>;
   removeSeat(seatId: string, adminEmail: string): Promise<void>;
   getMembers(): Promise<MemberWithSeat[]>;
   createMember(input: CreateMemberInput): Promise<Member>;

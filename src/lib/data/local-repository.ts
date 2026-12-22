@@ -7,6 +7,7 @@ import {
   BusinessRuleError,
   computeDashboardStats,
   computePublicAvailability,
+  generateSeatNumbers,
   validateSeatAssignmentInput,
   validateSeatRemoval,
   validateSeatTransfer,
@@ -462,47 +463,60 @@ export class LocalLibraryRepository implements LibraryRepository {
   }
 
   async addSeat(input: AddSeatInput, adminEmail: string): Promise<Seat> {
+    const created = await this.addSeats(input, adminEmail);
+    return created[0];
+  }
+
+  async addSeats(input: AddSeatInput, adminEmail: string): Promise<Seat[]> {
     const db = await readDb();
-    const normalizedNumber = input.seatNumber.trim().toUpperCase();
-    if (!normalizedNumber) {
+    const seatNumbers = generateSeatNumbers(input.seatNumber, input.count);
+    if (seatNumbers.length === 0) {
       throw new BusinessRuleError("Seat number is required.");
     }
-    if (db.seats.some((s) => s.seatNumber.toUpperCase() === normalizedNumber)) {
-      throw new BusinessRuleError(`Seat ${normalizedNumber} already exists.`, 409);
+
+    const conflict = seatNumbers.find((num) =>
+      db.seats.some((s) => s.seatNumber.toUpperCase() === num)
+    );
+    if (conflict) {
+      throw new BusinessRuleError(`Seat ${conflict} already exists.`, 409);
     }
 
     const now = new Date().toISOString();
-    const maxSort = db.seats.reduce((max, s) => Math.max(max, s.sortOrder), 0);
-    const newSeat: Seat = {
-      id: `seat-${crypto.randomUUID().slice(0, 8)}`,
-      seatNumber: normalizedNumber,
-      rowLabel: input.rowLabel.trim().toUpperCase() || normalizedNumber.charAt(0),
-      zone: input.zone.trim() || "Quiet Zone",
-      sortOrder: maxSort + 1,
-      status: "vacant",
-      hasPowerOutlet: input.hasPowerOutlet ?? true,
-      notes: input.notes?.trim() || null,
-      createdAt: now,
-      updatedAt: now,
-    };
+    let nextSort = db.seats.reduce((max, s) => Math.max(max, s.sortOrder), 0) + 1;
+    const createdSeats: Seat[] = [];
 
-    db.seats.push(newSeat);
-    db.history.unshift({
-      id: `hist-${crypto.randomUUID().slice(0, 8)}`,
-      seatId: newSeat.id,
-      seatNumber: newSeat.seatNumber,
-      memberId: null,
-      memberName: null,
-      action: "seat_added",
-      previousStatus: null,
-      newStatus: "vacant",
-      details: `Added new seat ${newSeat.seatNumber} in ${newSeat.zone}`,
-      performedBy: adminEmail,
-      createdAt: now,
-    });
+    for (const normalizedNumber of seatNumbers) {
+      const newSeat: Seat = {
+        id: `seat-${crypto.randomUUID().slice(0, 8)}`,
+        seatNumber: normalizedNumber,
+        rowLabel: input.rowLabel.trim().toUpperCase() || normalizedNumber.charAt(0),
+        zone: input.zone.trim() || "Quiet Zone",
+        sortOrder: nextSort++,
+        status: "vacant",
+        hasPowerOutlet: input.hasPowerOutlet ?? true,
+        notes: input.notes?.trim() || null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.seats.push(newSeat);
+      createdSeats.push(newSeat);
+      db.history.unshift({
+        id: `hist-${crypto.randomUUID().slice(0, 8)}`,
+        seatId: newSeat.id,
+        seatNumber: newSeat.seatNumber,
+        memberId: null,
+        memberName: null,
+        action: "seat_added",
+        previousStatus: null,
+        newStatus: "vacant",
+        details: `Added new seat ${newSeat.seatNumber} in ${newSeat.zone}`,
+        performedBy: adminEmail,
+        createdAt: now,
+      });
+    }
 
     await writeDb(db);
-    return newSeat;
+    return createdSeats;
   }
 
   async removeSeat(seatId: string, adminEmail: string): Promise<void> {

@@ -139,6 +139,7 @@ export interface AddSeatInput {
   zone: string;
   hasPowerOutlet?: boolean;
   notes?: string;
+  count?: number;
 }
 
 export interface CreateMemberInput {

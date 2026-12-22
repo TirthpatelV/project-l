@@ -20,8 +20,8 @@ export async function POST(request: NextRequest) {
   return withAdmin(async (adminEmail) => {
     const body = (await request.json()) as AddSeatInput;
     const repo = getLibraryRepository();
-    const seat = await repo.addSeat(body, adminEmail);
+    const seats = await repo.addSeats(body, adminEmail);
     const stats = await repo.getDashboardStats();
-    return { seat, stats };
+    return { seat: seats[0], seats, stats };
   });
 }

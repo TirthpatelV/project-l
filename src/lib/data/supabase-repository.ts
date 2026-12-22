@@ -2,6 +2,7 @@ import { format } from "date-fns";
 import {
   BusinessRuleError,
   computeDashboardStats,
+  generateSeatNumbers,
   validateSeatAssignmentInput,
   validateSeatRemoval,
   validateSeatTransfer,
@@ -472,44 +473,67 @@ export class SupabaseLibraryRepository implements LibraryRepository {
   }
 
   async addSeat(input: AddSeatInput, adminEmail: string): Promise<Seat> {
+    const created = await this.addSeats(input, adminEmail);
+    return created[0];
+  }
+
+  async addSeats(input: AddSeatInput, adminEmail: string): Promise<Seat[]> {
     const supabase = await createSupabaseServerClient();
+    const seatNumbers = generateSeatNumbers(input.seatNumber, input.count);
+    if (seatNumbers.length === 0) {
+      throw new BusinessRuleError("Seat number is required.");
+    }
+
+    const { data: conflicting } = await supabase
+      .from("seats")
+      .select("seat_number")
+      .in("seat_number", seatNumbers);
+
+    if (conflicting && conflicting.length > 0) {
+      throw new BusinessRuleError(
+        `Seat ${conflicting[0].seat_number} already exists.`,
+        409
+      );
+    }
+
     const { data: existing } = await supabase
       .from("seats")
       .select("sort_order")
       .order("sort_order", { ascending: false })
       .limit(1);
-    const nextOrder = existing && existing.length > 0 ? existing[0].sort_order + 1 : 1;
+    let nextOrder = existing && existing.length > 0 ? existing[0].sort_order + 1 : 1;
 
-    const normalized = input.seatNumber.trim().toUpperCase();
+    const rowsToInsert = seatNumbers.map((normalized) => ({
+      seat_number: normalized,
+      row_label: input.rowLabel.trim().toUpperCase() || normalized.charAt(0),
+      zone: input.zone.trim() || "Quiet Zone",
+      sort_order: nextOrder++,
+      status: "vacant" as const,
+      has_power_outlet: input.hasPowerOutlet ?? true,
+      notes: input.notes?.trim() || null,
+    }));
+
     const { data, error } = await supabase
       .from("seats")
-      .insert({
-        seat_number: normalized,
-        row_label: input.rowLabel.trim().toUpperCase() || normalized.charAt(0),
-        zone: input.zone.trim() || "Quiet Zone",
-        sort_order: nextOrder,
-        status: "vacant",
-        has_power_outlet: input.hasPowerOutlet ?? true,
-        notes: input.notes?.trim() || null,
-      })
-      .select()
-      .single();
+      .insert(rowsToInsert)
+      .select();
 
-    if (error || !data) {
-      throw new BusinessRuleError(error?.message || "Unable to add seat.", 400);
+    if (error || !data || data.length === 0) {
+      throw new BusinessRuleError(error?.message || "Unable to add seat(s).", 400);
     }
 
-    await supabase.from("seat_history").insert({
-      seat_id: data.id,
-      seat_number: data.seat_number,
+    const historyRows = (data as SeatRow[]).map((row) => ({
+      seat_id: row.id,
+      seat_number: row.seat_number,
       action: "seat_added",
       previous_status: null,
       new_status: "vacant",
-      details: `Added new seat ${data.seat_number} in ${data.zone}`,
+      details: `Added new seat ${row.seat_number} in ${row.zone}`,
       performed_by: adminEmail,
-    });
+    }));
+    await supabase.from("seat_history").insert(historyRows);
 
-    return mapSeat(data as SeatRow);
+    return (data as SeatRow[]).map(mapSeat);
   }
 
   async removeSeat(seatId: string, adminEmail: string): Promise<void> {

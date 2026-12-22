@@ -172,3 +172,20 @@ export function validateSeatRemoval(seat: Seat | undefined): void {
     );
   }
 }
+
+export function generateSeatNumbers(startInput: string, rawCount = 1): string[] {
+  const normalized = startInput.trim().toUpperCase();
+  if (!normalized) return [];
+
+  const count = Math.min(50, Math.max(1, Math.floor(rawCount || 1)));
+  if (count === 1) return [normalized];
+
+  const match = normalized.match(/^(.*?)(\d+)$/);
+  if (match) {
+    const prefix = match[1];
+    const startNum = parseInt(match[2], 10);
+    return Array.from({ length: count }, (_, idx) => `${prefix}${startNum + idx}`);
+  }
+
+  return Array.from({ length: count }, (_, idx) => `${normalized}${idx + 1}`);
+}

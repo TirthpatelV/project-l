@@ -34,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { generateSeatNumbers } from "@/lib/business-rules";
 import { MEMBERSHIP_PLANS, getWhatsAppEnquiryUrl } from "@/lib/library-config";
 import type { MemberWithSeat, PaymentStatus, SeatWithDetails } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
@@ -842,11 +843,17 @@ export function AddSeatModal({
   onSuccess: () => Promise<void>;
 }) {
   const [seatNumber, setSeatNumber] = useState("");
+  const [count, setCount] = useState("1");
   const [rowLabel, setRowLabel] = useState("E");
   const [zone, setZone] = useState("Extended Study Zone");
   const [hasPowerOutlet, setHasPowerOutlet] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const seatCount = Math.max(1, Number(count) || 1);
+  const previewSeats = seatNumber.trim()
+    ? generateSeatNumbers(seatNumber, seatCount)
+    : [];
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -858,6 +865,7 @@ export function AddSeatModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           seatNumber,
+          count: seatCount,
           rowLabel,
           zone,
           hasPowerOutlet,
@@ -865,13 +873,15 @@ export function AddSeatModal({
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setError(json.error || "Unable to add seat.");
+        setError(json.error || "Unable to add seat(s).");
         return;
       }
+      setSeatNumber("");
+      setCount("1");
       await onSuccess();
       onClose();
     } catch {
-      setError("Network error while adding seat.");
+      setError("Network error while adding seat(s).");
     } finally {
       setSubmitting(false);
     }
@@ -883,7 +893,7 @@ export function AddSeatModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Plus className="h-5 w-5 text-teal-700" />
-            Add New Reading Seat
+            Add New Reading Seat{seatCount > 1 ? "s" : ""}
           </DialogTitle>
           <DialogDescription>
             New seats start as Vacant (Green) and appear immediately in the seat layout.
@@ -897,9 +907,30 @@ export function AddSeatModal({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="seatCount">Number of Seats to Add</Label>
+            <Select value={count} onValueChange={setCount}>
+              <SelectTrigger id="seatCount">
+                <SelectValue placeholder="Select number of seats" />
+              </SelectTrigger>
+              <SelectContent className="max-h-60">
+                {Array.from({ length: 30 }, (_, idx) => {
+                  const num = idx + 1;
+                  return (
+                    <SelectItem key={num} value={String(num)}>
+                      {num} {num === 1 ? "Seat" : "Seats"}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="seatNumber">Seat Number</Label>
+              <Label htmlFor="seatNumber">
+                {seatCount > 1 ? "Starting Seat Number" : "Seat Number"}
+              </Label>
               <Input
                 id="seatNumber"
                 required
@@ -926,6 +957,15 @@ export function AddSeatModal({
               />
             </div>
           </div>
+
+          {seatCount > 1 && previewSeats.length > 0 && (
+            <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-2 text-xs text-teal-900">
+              Will add <strong>{previewSeats.length}</strong> seats:{" "}
+              <span className="font-mono font-semibold">
+                {previewSeats[0]} → {previewSeats[previewSeats.length - 1]}
+              </span>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="zone">Zone / Section Name</Label>
@@ -954,7 +994,11 @@ export function AddSeatModal({
             </Button>
             <Button type="submit" disabled={submitting}>
               <CheckCircle2 className="h-4 w-4" />
-              {submitting ? "Adding..." : "Add Seat"}
+              {submitting
+                ? "Adding..."
+                : seatCount > 1
+                  ? `Add ${seatCount} Seats`
+                  : "Add Seat"}
             </Button>
           </DialogFooter>
         </form>
