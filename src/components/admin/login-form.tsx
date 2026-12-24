@@ -11,6 +11,7 @@ import {
   Mail,
   RefreshCw,
   ShieldCheck,
+  UserPlus,
 } from "lucide-react";
 import { LibraryLogo } from "@/components/library-logo";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-type AuthView = "login" | "forgot" | "change" | "recovery";
+type AuthView = "login" | "signup" | "forgot" | "change" | "recovery";
 
 export function AdminLoginForm({
   isSupabaseMode,
@@ -40,6 +41,7 @@ export function AdminLoginForm({
 }) {
   const router = useRouter();
   const [view, setView] = useState<AuthView>("login");
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -90,6 +92,57 @@ export function AdminLoginForm({
       router.refresh();
     } catch {
       setError("Network error while signing in.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSignUpSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fullName, email, password }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        requiresEmailConfirmation?: boolean;
+        message?: string;
+      };
+      if (!res.ok) {
+        setError(json.error || "Sign up failed.");
+        return;
+      }
+
+      if (json.requiresEmailConfirmation) {
+        setPassword("");
+        setConfirmPassword("");
+        setView("login");
+        setNotice(
+          json.message ||
+            "Account created! Check your email to confirm your address, then sign in."
+        );
+        return;
+      }
+
+      router.push(nextPath || "/admin");
+      router.refresh();
+    } catch {
+      setError("Network error while creating account.");
     } finally {
       setLoading(false);
     }
@@ -240,6 +293,7 @@ export function AdminLoginForm({
           </div>
           <CardTitle className="font-serif text-2xl text-slate-900">
             {view === "login" && "Sign in to Seat Dashboard"}
+            {view === "signup" && "Create Admin Account"}
             {view === "forgot" && "Reset Admin Password"}
             {view === "change" && "Change Admin Password"}
             {view === "recovery" && "Set New Password"}
@@ -247,6 +301,8 @@ export function AdminLoginForm({
           <CardDescription>
             {view === "login" &&
               "Manage seats, memberships, reservations, and homepage content."}
+            {view === "signup" &&
+              "Register a new administrator account for Madhuram Library."}
             {view === "forgot" &&
               "Enter your admin email to receive a password reset link."}
             {view === "change" &&
@@ -256,6 +312,32 @@ export function AdminLoginForm({
         </CardHeader>
 
         <CardContent className="space-y-5 pt-6">
+          {(view === "login" || view === "signup") && (
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => switchView("login")}
+                className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                  view === "login"
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => switchView("signup")}
+                className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                  view === "signup"
+                    ? "bg-white text-teal-800 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Create Account (Sign Up)
+              </button>
+            </div>
+          )}
           {!isSupabaseMode && view === "login" && (
             <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-900">
               <div className="flex items-center justify-between gap-2">
@@ -340,6 +422,64 @@ export function AdminLoginForm({
               >
                 <RefreshCw className="h-4 w-4 text-teal-700" />
                 Change Password
+              </Button>
+            </form>
+          )}
+
+          {view === "signup" && (
+            <form onSubmit={handleSignUpSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-name">Full Name</Label>
+                <Input
+                  id="signup-name"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="e.g. Tirth Patel"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-email">Admin Email</Label>
+                <Input
+                  id="signup-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-password">Password</Label>
+                <Input
+                  id="signup-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-confirm">Confirm Password</Label>
+                <Input
+                  id="signup-confirm"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter password"
+                />
+              </div>
+
+              <Button type="submit" className="w-full" size="lg" disabled={loading}>
+                <UserPlus className="h-4 w-4" />
+                {loading ? "Creating Account..." : "Create Admin Account"}
               </Button>
             </form>
           )}

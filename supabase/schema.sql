@@ -159,6 +159,35 @@ create policy "Admins can view own profile"
   on public.admin_profiles for select
   using (auth.uid() = id);
 
+create policy "Users can create own admin profile"
+  on public.admin_profiles for insert
+  to authenticated
+  with check (auth.uid() = id and role = 'admin');
+
+create or replace function public.handle_new_admin_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.admin_profiles (id, email, full_name, role)
+  values (
+    new.id,
+    new.email,
+    coalesce(nullif(trim(new.raw_user_meta_data->>'full_name'), ''), 'Library Admin'),
+    'admin'
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_admin on auth.users;
+create trigger on_auth_user_created_admin
+  after insert on auth.users
+  for each row execute function public.handle_new_admin_user();
+
 create policy "Admins full access to seats"
   on public.seats for all
   using (public.is_library_admin())
