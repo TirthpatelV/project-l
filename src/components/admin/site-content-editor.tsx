@@ -115,9 +115,36 @@ export function SiteContentEditor({
   const [accountPassword, setAccountPassword] = useState("");
   const [accountConfirm, setAccountConfirm] = useState("");
   const [savingAccount, setSavingAccount] = useState(false);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(
     null
   );
+
+  async function handleDeleteCurrentAccount() {
+    try {
+      setDeletingAccount(true);
+      setMessage(null);
+      const res = await fetch("/api/auth/delete-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error || "Failed to delete account.");
+      }
+      router.push("/admin/login");
+      router.refresh();
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to delete account.",
+      });
+    } finally {
+      setDeletingAccount(false);
+    }
+  }
 
   async function handleAccountUpdate(e: React.FormEvent) {
     e.preventDefault();
@@ -1749,60 +1776,95 @@ export function SiteContentEditor({
 
       {/* TAB 7: ACCOUNT (EMAIL & PASSWORD) */}
       {activeTab === "account" && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-teal-700" />
-              Account Email & Password
-            </CardTitle>
-            <CardDescription>
-              Update your login email or password. Your seats, members, payments, and
-              homepage settings belong exclusively to your account.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleAccountUpdate} className="max-w-md space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="account-email">Login Email</Label>
-                <Input
-                  id="account-email"
-                  type="email"
-                  required
-                  value={accountEmail}
-                  onChange={(e) => setAccountEmail(e.target.value)}
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <KeyRound className="h-5 w-5 text-teal-700" />
+                Account Email & Password
+              </CardTitle>
+              <CardDescription>
+                Update your login email or password. Your seats, members, payments, and
+                homepage settings belong exclusively to your account.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleAccountUpdate} className="max-w-md space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="account-email">Login Email</Label>
+                  <Input
+                    id="account-email"
+                    type="email"
+                    required
+                    value={accountEmail}
+                    onChange={(e) => setAccountEmail(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="account-password">
+                    New Password (leave blank to keep current)
+                  </Label>
+                  <Input
+                    id="account-password"
+                    type="password"
+                    minLength={6}
+                    value={accountPassword}
+                    onChange={(e) => setAccountPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="account-confirm">Confirm New Password</Label>
+                  <Input
+                    id="account-confirm"
+                    type="password"
+                    minLength={6}
+                    value={accountConfirm}
+                    onChange={(e) => setAccountConfirm(e.target.value)}
+                    placeholder="Re-enter new password"
+                  />
+                </div>
+                <Button type="submit" disabled={savingAccount}>
+                  <Save className="h-4 w-4" />
+                  {savingAccount ? "Updating..." : "Update Email & Password"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card className="border-rose-200 bg-rose-50/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-rose-700">
+                <Trash2 className="h-5 w-5" />
+                Delete Account
+              </CardTitle>
+              <CardDescription>
+                Permanently remove your email account and all seats, members, payments,
+                and homepage settings belonging to it.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={confirmDeleteAccount}
+                  onChange={(e) => setConfirmDeleteAccount(e.target.checked)}
+                  className="h-4 w-4 accent-rose-600"
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="account-password">
-                  New Password (leave blank to keep current)
-                </Label>
-                <Input
-                  id="account-password"
-                  type="password"
-                  minLength={6}
-                  value={accountPassword}
-                  onChange={(e) => setAccountPassword(e.target.value)}
-                  placeholder="At least 6 characters"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="account-confirm">Confirm New Password</Label>
-                <Input
-                  id="account-confirm"
-                  type="password"
-                  minLength={6}
-                  value={accountConfirm}
-                  onChange={(e) => setAccountConfirm(e.target.value)}
-                  placeholder="Re-enter new password"
-                />
-              </div>
-              <Button type="submit" disabled={savingAccount}>
-                <Save className="h-4 w-4" />
-                {savingAccount ? "Updating..." : "Update Email & Password"}
+                I understand this permanently deletes my account and all its data
+              </label>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={!confirmDeleteAccount || deletingAccount}
+                onClick={() => void handleDeleteCurrentAccount()}
+              >
+                <Trash2 className="h-4 w-4" />
+                {deletingAccount ? "Deleting Account..." : "Permanently Delete Account"}
               </Button>
-            </form>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );

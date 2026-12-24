@@ -11,6 +11,7 @@ import {
   Mail,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   UserPlus,
 } from "lucide-react";
 import { LibraryLogo } from "@/components/library-logo";
@@ -26,7 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-type AuthView = "login" | "signup" | "forgot" | "change" | "recovery";
+type AuthView = "login" | "signup" | "forgot" | "change" | "recovery" | "delete";
 
 export function AdminLoginForm({
   isSupabaseMode,
@@ -47,6 +48,7 @@ export function AdminLoginForm({
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -68,6 +70,7 @@ export function AdminLoginForm({
 
   function switchView(nextView: AuthView) {
     setView(nextView);
+    setConfirmDelete(false);
     setError(null);
     setNotice(null);
   }
@@ -273,6 +276,44 @@ export function AdminLoginForm({
     }
   }
 
+  async function handleDeleteAccountSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+
+    if (!isSupabaseMode) {
+      setError(
+        "Deleting an account is only available in Supabase Auth mode."
+      );
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/delete-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const json = (await res.json()) as { error?: string; message?: string };
+      if (!res.ok) {
+        setError(json.error || "Unable to delete account.");
+        return;
+      }
+      setEmail("");
+      setPassword("");
+      setConfirmDelete(false);
+      setView("login");
+      setNotice(
+        json.message || "Your account and its library data have been deleted."
+      );
+    } catch {
+      setError("Network error while deleting account.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function fillDemoCredentials() {
     setEmail(demoEmail);
     setPassword(demoPassword);
@@ -297,6 +338,7 @@ export function AdminLoginForm({
             {view === "forgot" && "Reset Admin Password"}
             {view === "change" && "Change Admin Password"}
             {view === "recovery" && "Set New Password"}
+            {view === "delete" && "Delete Admin Account"}
           </CardTitle>
           <CardDescription>
             {view === "login" &&
@@ -308,6 +350,8 @@ export function AdminLoginForm({
             {view === "change" &&
               "Verify your current password to set a new admin password."}
             {view === "recovery" && "Enter your new password below to finish resetting."}
+            {view === "delete" &&
+              "Verify your email and password to permanently delete your account and its data."}
           </CardDescription>
         </CardHeader>
 
@@ -414,15 +458,26 @@ export function AdminLoginForm({
                 {loading ? "Signing in..." : "Sign In to Admin Portal"}
               </Button>
 
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={() => switchView("change")}
-              >
-                <RefreshCw className="h-4 w-4 text-teal-700" />
-                Change Password
-              </Button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => switchView("change")}
+                >
+                  <RefreshCw className="h-4 w-4 text-teal-700" />
+                  Change Password
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full border-rose-200 text-rose-700 hover:border-rose-300 hover:bg-rose-50"
+                  onClick={() => switchView("delete")}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete Account
+                </Button>
+              </div>
             </form>
           )}
 
@@ -613,6 +668,69 @@ export function AdminLoginForm({
               <Button type="submit" className="w-full" size="lg" disabled={loading}>
                 <Lock className="h-4 w-4" />
                 {loading ? "Saving..." : "Save New Password"}
+              </Button>
+            </form>
+          )}
+
+          {view === "delete" && (
+            <form onSubmit={handleDeleteAccountSubmit} className="space-y-4">
+              <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs leading-relaxed text-rose-900">
+                Warning: This permanently deletes your login email and all seats,
+                members, payments, and homepage settings associated with it.
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="delete-email">Account Email</Label>
+                <Input
+                  id="delete-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="delete-password">Password</Label>
+                <Input
+                  id="delete-password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={confirmDelete}
+                  onChange={(e) => setConfirmDelete(e.target.checked)}
+                  className="h-4 w-4 accent-rose-600"
+                />
+                I understand this action cannot be undone
+              </label>
+
+              <Button
+                type="submit"
+                variant="destructive"
+                className="w-full"
+                size="lg"
+                disabled={loading || !confirmDelete}
+              >
+                <Trash2 className="h-4 w-4" />
+                {loading ? "Deleting..." : "Permanently Delete Account"}
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => switchView("login")}
+              >
+                Back to Sign In
               </Button>
             </form>
           )}
