@@ -17,9 +17,16 @@ async function SettingsLoader() {
     repo.getPlans(),
   ]);
 
+  const publicSiteUrl = admin.mode === "supabase" ? `/?library=${admin.id}` : "/";
+
   return (
     <AdminShell admin={admin}>
-      <SiteContentEditor initialContent={siteContent} initialPlans={plans} />
+      <SiteContentEditor
+        initialContent={siteContent}
+        initialPlans={plans}
+        adminEmail={admin.email}
+        publicSiteUrl={publicSiteUrl}
+      />
     </AdminShell>
   );
 }

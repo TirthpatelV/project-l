@@ -15,22 +15,42 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { MembershipPlan, SiteContent } from "@/lib/types";
 
 const getCachedSupabaseHomeData = unstable_cache(
-  async (): Promise<{ siteContent: SiteContent; plans: MembershipPlan[] }> => {
+  async (
+    ownerId?: string
+  ): Promise<{ siteContent: SiteContent; plans: MembershipPlan[] }> => {
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
     );
 
+    let resolvedOwnerId = ownerId || null;
+
+    if (!resolvedOwnerId) {
+      const { data: firstAdmin } = await supabase
+        .from("admin_profiles")
+        .select("id")
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      resolvedOwnerId = firstAdmin?.id ? String(firstAdmin.id) : null;
+    }
+
+    const settingsQuery = supabase
+      .from("site_settings")
+      .select("content")
+      .eq("key", "homepage");
+    const plansQuery = supabase
+      .from("membership_plans")
+      .select("*")
+      .order("sort_order", { ascending: true });
+
     const [{ data: settingsRow }, { data: planRows }] = await Promise.all([
-      supabase
-        .from("site_settings")
-        .select("content")
-        .eq("key", "homepage")
-        .maybeSingle(),
-      supabase
-        .from("membership_plans")
-        .select("*")
-        .order("sort_order", { ascending: true }),
+      resolvedOwnerId
+        ? settingsQuery.eq("owner_id", resolvedOwnerId).maybeSingle()
+        : settingsQuery.limit(1).maybeSingle(),
+      resolvedOwnerId
+        ? plansQuery.eq("owner_id", resolvedOwnerId)
+        : plansQuery,
     ]);
 
     const siteContent = mergeSiteContent(
@@ -58,12 +78,18 @@ const getCachedSupabaseHomeData = unstable_cache(
   { revalidate: 120, tags: ["public-home"] }
 );
 
-async function HomePageContent() {
+async function HomePageContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ library?: string }>;
+}) {
   let siteContent: SiteContent;
   let plans: MembershipPlan[];
 
   if (isSupabaseConfigured()) {
-    const cached = await getCachedSupabaseHomeData();
+    const resolvedParams = await searchParams;
+    const ownerId = resolvedParams.library?.trim() || undefined;
+    const cached = await getCachedSupabaseHomeData(ownerId);
     siteContent = cached.siteContent;
     plans = cached.plans;
   } else {
@@ -120,10 +146,14 @@ function HomePageSkeleton() {
   );
 }
 
-export default function HomePage() {
+export default function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ library?: string }>;
+}) {
   return (
     <Suspense fallback={<HomePageSkeleton />}>
-      <HomePageContent />
+      <HomePageContent searchParams={searchParams} />
     </Suspense>
   );
 }

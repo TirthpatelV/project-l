@@ -10,6 +10,7 @@ import {
   CreditCard,
   ExternalLink,
   Image as ImageIcon,
+  KeyRound,
   Layers,
   MapPin,
   Plus,
@@ -32,7 +33,14 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type EditorTab = "brand" | "hero" | "about" | "facilities" | "plans" | "contact";
+type EditorTab =
+  | "brand"
+  | "hero"
+  | "about"
+  | "facilities"
+  | "plans"
+  | "contact"
+  | "account";
 
 const TABS: { id: EditorTab; label: string; icon: typeof Sparkles }[] = [
   { id: "brand", label: "Brand & Logo", icon: BookOpen },
@@ -41,6 +49,7 @@ const TABS: { id: EditorTab; label: string; icon: typeof Sparkles }[] = [
   { id: "facilities", label: "Facilities", icon: Layers },
   { id: "plans", label: "Membership Plans", icon: CreditCard },
   { id: "contact", label: "Contact & Maps", icon: MapPin },
+  { id: "account", label: "Account", icon: KeyRound },
 ];
 
 const FACILITY_ICON_OPTIONS: { value: FacilityIconKey; label: string }[] = [
@@ -89,18 +98,73 @@ function readImageAsDataUrl(file: File, maxDimension: number): Promise<string> {
 export function SiteContentEditor({
   initialContent,
   initialPlans,
+  adminEmail = "",
+  publicSiteUrl = "/",
 }: {
   initialContent: SiteContent;
   initialPlans: MembershipPlan[];
+  adminEmail?: string;
+  publicSiteUrl?: string;
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<EditorTab>("brand");
   const [content, setContent] = useState<SiteContent>(initialContent);
   const [plans, setPlans] = useState<MembershipPlan[]>(initialPlans);
   const [saving, setSaving] = useState(false);
+  const [accountEmail, setAccountEmail] = useState(adminEmail);
+  const [accountPassword, setAccountPassword] = useState("");
+  const [accountConfirm, setAccountConfirm] = useState("");
+  const [savingAccount, setSavingAccount] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(
     null
   );
+
+  async function handleAccountUpdate(e: React.FormEvent) {
+    e.preventDefault();
+    setMessage(null);
+    if (accountPassword && accountPassword.length < 6) {
+      setMessage({ type: "error", text: "Password must be at least 6 characters." });
+      return;
+    }
+    if (accountPassword && accountPassword !== accountConfirm) {
+      setMessage({ type: "error", text: "New passwords do not match." });
+      return;
+    }
+    try {
+      setSavingAccount(true);
+      const res = await fetch("/api/auth/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: accountEmail,
+          password: accountPassword || undefined,
+        }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        message?: string;
+        email?: string;
+      };
+      if (!res.ok) {
+        throw new Error(json.error || "Failed to update account.");
+      }
+      if (json.email) setAccountEmail(json.email);
+      setAccountPassword("");
+      setAccountConfirm("");
+      setMessage({
+        type: "success",
+        text: json.message || "Account updated successfully.",
+      });
+      router.refresh();
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to update account.",
+      });
+    } finally {
+      setSavingAccount(false);
+    }
+  }
 
   async function handleImageUpload(
     file: File | undefined,
@@ -182,7 +246,7 @@ export function SiteContentEditor({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Button variant="outline" asChild className="flex-1 sm:flex-initial">
-            <a href="/" target="_blank" rel="noopener noreferrer">
+            <a href={publicSiteUrl} target="_blank" rel="noopener noreferrer">
               Preview Site
               <ExternalLink className="h-4 w-4" />
             </a>
@@ -1681,6 +1745,64 @@ export function SiteContentEditor({
             </CardContent>
           </Card>
         </div>
+      )}
+
+      {/* TAB 7: ACCOUNT (EMAIL & PASSWORD) */}
+      {activeTab === "account" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-teal-700" />
+              Account Email & Password
+            </CardTitle>
+            <CardDescription>
+              Update your login email or password. Your seats, members, payments, and
+              homepage settings belong exclusively to your account.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleAccountUpdate} className="max-w-md space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="account-email">Login Email</Label>
+                <Input
+                  id="account-email"
+                  type="email"
+                  required
+                  value={accountEmail}
+                  onChange={(e) => setAccountEmail(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="account-password">
+                  New Password (leave blank to keep current)
+                </Label>
+                <Input
+                  id="account-password"
+                  type="password"
+                  minLength={6}
+                  value={accountPassword}
+                  onChange={(e) => setAccountPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="account-confirm">Confirm New Password</Label>
+                <Input
+                  id="account-confirm"
+                  type="password"
+                  minLength={6}
+                  value={accountConfirm}
+                  onChange={(e) => setAccountConfirm(e.target.value)}
+                  placeholder="Re-enter new password"
+                />
+              </div>
+              <Button type="submit" disabled={savingAccount}>
+                <Save className="h-4 w-4" />
+                {savingAccount ? "Updating..." : "Update Email & Password"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

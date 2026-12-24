@@ -982,6 +982,13 @@ export class SupabaseLibraryRepository implements LibraryRepository {
 
   async updatePlans(plans: UpdatePlanInput[]): Promise<MembershipPlan[]> {
     const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      throw new BusinessRuleError("Unauthorized.", 401);
+    }
+
     const now = new Date().toISOString();
     if (!plans || plans.length === 0) {
       throw new BusinessRuleError("At least one membership plan is required.");
@@ -1000,21 +1007,25 @@ export class SupabaseLibraryRepository implements LibraryRepository {
       const id = plan.id.trim() || `plan-${idx + 1}-${Date.now()}`;
       keepIds.push(id);
 
-      const { error } = await supabase.from("membership_plans").upsert({
-        id,
-        name,
-        badge: plan.badge?.trim() || null,
-        price: Number(plan.price),
-        period: plan.period?.trim() || "month",
-        hours: plan.hours.trim() || "Flexible Hours",
-        description: plan.description.trim() || "",
-        features: Array.isArray(plan.features)
-          ? plan.features.map((f) => f.trim()).filter(Boolean)
-          : [],
-        highlighted: Boolean(plan.highlighted),
-        sort_order: idx + 1,
-        updated_at: now,
-      });
+      const { error } = await supabase.from("membership_plans").upsert(
+        {
+          owner_id: user.id,
+          id,
+          name,
+          badge: plan.badge?.trim() || null,
+          price: Number(plan.price),
+          period: plan.period?.trim() || "month",
+          hours: plan.hours.trim() || "Flexible Hours",
+          description: plan.description.trim() || "",
+          features: Array.isArray(plan.features)
+            ? plan.features.map((f) => f.trim()).filter(Boolean)
+            : [],
+          highlighted: Boolean(plan.highlighted),
+          sort_order: idx + 1,
+          updated_at: now,
+        },
+        { onConflict: "owner_id,id" }
+      );
       if (error) {
         throw new BusinessRuleError(error.message, 400);
       }
@@ -1037,6 +1048,7 @@ export class SupabaseLibraryRepository implements LibraryRepository {
       .from("site_settings")
       .select("content")
       .eq("key", "homepage")
+      .limit(1)
       .maybeSingle();
 
     if (error || !data?.content) {
@@ -1051,11 +1063,22 @@ export class SupabaseLibraryRepository implements LibraryRepository {
       throw new BusinessRuleError("Library name cannot be empty.");
     }
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.from("site_settings").upsert({
-      key: "homepage",
-      content: merged,
-      updated_at: new Date().toISOString(),
-    });
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      throw new BusinessRuleError("Unauthorized.", 401);
+    }
+
+    const { error } = await supabase.from("site_settings").upsert(
+      {
+        owner_id: user.id,
+        key: "homepage",
+        content: merged,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "owner_id,key" }
+    );
     if (error) {
       throw new BusinessRuleError(error.message, 400);
     }

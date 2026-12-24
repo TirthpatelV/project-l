@@ -101,7 +101,10 @@ export function AdminShell({
 
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" asChild className="px-2.5 sm:px-3">
-                <Link href="/" target="_blank">
+                <Link
+                  href={admin.mode === "supabase" ? `/?library=${admin.id}` : "/"}
+                  target="_blank"
+                >
                   <span className="hidden sm:inline">Public Site</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </Link>
